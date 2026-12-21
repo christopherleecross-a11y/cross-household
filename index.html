@@ -1188,15 +1188,15 @@ function grizzlyOpening() {
       if (t === 190) { C.focus = () => (b.x + player.x) / 2; b.facing = 1; b.say = { text: greet, t: 100 }; b.yelling = 30; }
       if (hasJ) {
         if (t === 290) { C.focus = () => 3 * T; hasJ.say = { text: '*BARK BARK BARK BARK*', t: 120 }; hasJ.barkAt = true; }
-        if (t === 330) { vanna = { kind: 'vanna', x: 3 * T, y: GROUND * T - 44, w: 22, vx: 0, t: 0, say: { text: 'AAAAAHHHHH!!!', t: 140 }, update(n) { n.t++; n.x += n.vx; } }; npcs.push(vanna); burst(3 * T, GROUND * T - 80, '#fff8a0', 24, 4); flash = 6; }
-        if (t === 360 && vanna) { vanna.vx = 5; C.focus = () => vanna ? Math.min(vanna.x, 28 * T) : 7 * T; hasJ.chaseX = true; }
+        if (t === 330) { vanna = { kind: 'vanna', x: 3 * T, y: GROUND * T - 44, w: 22, vx: 0, t: 0, say: { text: 'AAAAAHHHHH!!!', t: 140 }, update(n) { n.t++; n.x += n.vx; const d = n.x - hasJ.x; n.y = GROUND * T - 44 - (Math.abs(d) < 60 && n.vx ? Math.cos(d / 60 * Math.PI / 2) * 46 : 0); } }; npcs.push(vanna); burst(3 * T, GROUND * T - 80, '#fff8a0', 24, 4); flash = 6; }
+        if (t === 360 && vanna) { vanna.vx = 5.6; C.focus = () => vanna ? Math.min(vanna.x, 28 * T) : 7 * T; hasJ.chaseX = true; }
         if (t === 470) { C.focus = () => b.x + 11; b.say = { text: '...Well. She had it comin\'.', t: 80 }; npcs = npcs.filter(n => n !== vanna); vanna = null; pets = pets.filter(x => x.kind !== 'jorgen'); L.jorgenGone = true; }
       }
       if (t === 270 + J) { C.focus = () => b.x + 11; b.facing = 1; b.say = { text: 'You want some pork chops?', t: 110 }; }
       if (t === 330 + J) { C.plate = 1; }
       if (t === 450 + J) { C.plate = 0; C.focus = () => player.x + 11; player.facing = -1; player.say = { text: pickOne(['Ew... is that RAW?!', 'Is that... pink?! Nope.', 'I think that\'s still alive.']), t: 90 }; }
       if (t === 515 + J) { player.facing = 1; b.say = { text: 'GET BACK HERE AND HAVE A PORKCHOP!', t: 130 }; b.yelling = 60; SFX.yell(); C.caption = 'RUN!'; C.zoom = 1.25; }
-      if (hasJ) { if (hasJ.chaseX) { hasJ.x += 5.4; hasJ.facing = 1; } else if (hasJ.barkAt) { hasJ.x += (4 * T - hasJ.x) * 0.08; hasJ.facing = -1; if (t % 20 === 0) snd(420, .06, 'square', .04); } }
+      if (hasJ) { if (hasJ.chaseX) { if (!vanna || vanna.x > hasJ.x + 70) { hasJ.x += 5; hasJ.facing = 1; } else hasJ.facing = Math.sign(vanna.x - hasJ.x) || 1; } else if (hasJ.barkAt) { hasJ.x += (4 * T - hasJ.x) * 0.08; hasJ.facing = -1; if (t % 20 === 0) snd(420, .06, 'square', .04); } }
       if (b.yelling > 0) b.yelling--;
     },
     drawHUD(c) {
