@@ -1691,7 +1691,7 @@ function updateCine() {
   if (cine !== C) return;
   if (boss) { boss.t++; if (boss.hurt > 0) boss.hurt--; if (boss.type === 'memphis') memphisMove(boss); }
   const p = player; p.vx = 0; p.walking = !!C.playerWalk; if (C.playerWalk) { p.x += C.playerWalk; p.facing = Math.sign(C.playerWalk); }
-  p.vy = Math.min(12, p.vy + GRAV); moveEnt(p); if (p.atk > 0) p.atk--;
+  p.vy = Math.min(12, p.vy + GRAV); moveEnt(p); if (p.atk > 0) p.atk--; if (p.inv > 0) p.inv--;
   for (const n of npcs) if (n.update) n.update(n);
   updateParticles(); tickSays();
   if (C.fx) camX += (clamp(C.fx() - VW / 2, 0, L.w * T - VW) - camX) * (C.camSpeed || 0.08);
@@ -3060,7 +3060,7 @@ function drawPet(p) {
 }
 function drawPlayer() {
   const p = player;
-  if (p.inv > 0 && !p.stuck && Math.floor(p.inv / 4) % 2) return;
+  if (p.inv > 0 && !p.stuck && !cine && Math.floor(p.inv / 4) % 2) return; // never blink out during cutscenes
   const atk = p.atk > 0 ? p.atk / 14 : 0;
   drawPerson(ctx, p.x, p.y, LOOKS[save.curChar], p.facing, gT, { walk: p.walking && p.onGround, atk, smile: save.curChar === 'spencer', bat: save.curChar === 'spencer' });
   if (p.stuck) {
