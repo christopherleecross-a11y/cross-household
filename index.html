@@ -475,7 +475,7 @@ function lvSwift() {
   const L = LB(150, 'hall', 'Level 1 — Mr. Swift\'s Conversation');
   ground(L, 0, 29); ground(L, 33, 69); ground(L, 73, 104); ground(L, 108, 149);
   L.start = { c: 6 };
-  coins(L, 9, 12, 4); plat(L, 14, 11, 4); coins(L, 14, 10, 4); enemy(L, 'walker', 21); coinArc(L, 29, 11, 5);
+  coins(L, 9, 12, 4); coins(L, 14, 12, 4); plat(L, 23, 11, 4); coins(L, 23, 10, 4); enemy(L, 'walker', 25); coinArc(L, 29, 11, 5);
   plat(L, 37, 11, 3); plat(L, 41, 8, 3); coins(L, 41, 7, 3); enemy(L, 'walker', 46);
   gate(L, 52);
   enemy(L, 'flyer', 59, 9); coins(L, 55, 12, 5); enemy(L, 'walker', 64); coinArc(L, 69, 11, 5);
@@ -484,7 +484,7 @@ function lvSwift() {
   gate(L, 115);
   enemy(L, 'flyer', 121, 9); enemy(L, 'walker', 126); plat(L, 129, 11, 4); coins(L, 129, 10, 4); enemy(L, 'walker', 137); coins(L, 138, 12, 5);
   L.exit = { c: 146 }; L.boss = { type: 'swift', c: 1 };
-  L.tips = ['Mr. Swift wants to chat. Do NOT let him catch you — run for the exit!'];
+  L.tips = ['Atoka High School. Mr. Swift spotted you out front and wants to chat. Do NOT let him catch you — run!'];
   return L;
 }
 function lvKara() {
@@ -500,13 +500,13 @@ function lvKara() {
   return L;
 }
 function lvMemphis() {
-  const L = LB(72, 'cafe', 'Level 3 — Memphis Cassidy');
+  const L = LB(72, 'cafe', 'Level 3 — Memphis Cassidy (Cafetorium)');
   ground(L, 0, 71);
   coins(L, 6, 12, 6); enemy(L, 'walker', 14); plat(L, 16, 11, 4); coins(L, 16, 10, 4); gate(L, 24);
   enemy(L, 'flyer', 30, 9); coins(L, 27, 12, 6); pick(L, 'heart', 34, 12);
   L.arena = { c: 38 }; L.boss = { type: 'memphis', c: 55 };
   L.exit = { c: 68, locked: true };
-  L.tips = ['The cafeteria. A terrifying boss awaits...'];
+  L.tips = ['The cafetorium. A terrifying boss awaits...'];
   return L;
 }
 function lvKerwin() {
@@ -1242,6 +1242,8 @@ function render() {
   if (shake > 0) ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
   if (wobble > 0) { ctx.translate(VW / 2, VH / 2); ctx.rotate(Math.sin(gT * 0.05) * 0.03 * Math.min(1, wobble / 60)); ctx.translate(-VW / 2, -VH / 2); }
   drawBG();
+  if (L.id === 'a1') drawOutdoorIntro();
+  if (L.id === 'r1' && camX < 900) { ctx.save(); drawSchoolSign(ctx, -Math.round(camX) - 150, GROUND * T); drawSchoolFront(ctx, -Math.round(camX) + 70 - 480 + 380, GROUND * T); ctx.restore(); }
   ctx.save(); ctx.translate(-Math.round(camX), 0);
   drawTiles();
   drawExit();
@@ -1303,7 +1305,8 @@ function drawBG() {
     for (let x = off - 240; x < VW + 240; x += 240) {
       if (th === 'hall') {
         for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#8a2534' : '#c9a227'; c.fillRect(x + i * 38, 330, 34, 118); c.fillStyle = 'rgba(0,0,0,.25)'; for (let v = 0; v < 3; v++) c.fillRect(x + i * 38 + 6, 340 + v * 6, 22, 2); c.fillRect(x + i * 38 + 26, 390, 4, 10); }
-        c.fillStyle = '#fff'; c.fillRect(x + 175, 140, 50, 34); c.fillStyle = '#7a1f2b'; c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.fillText('GO', x + 200, 152); c.fillText('ATOKA!', x + 200, 166);
+        c.fillStyle = '#fff'; c.fillRect(x + 165, 118, 70, 66); c.strokeStyle = '#7a1f2b'; c.lineWidth = 3; c.strokeRect(x + 165, 118, 70, 66);
+        drawWampusFace(c, x + 200, 140, 11, '#8d8f94'); c.fillStyle = '#7a1f2b'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('GO WAMPUS', x + 200, 165); c.fillText('CATS!', x + 200, 177);
       } else if (th === 'band') {
         c.strokeStyle = '#222'; c.lineWidth = 2; for (let l = 0; l < 5; l++) { c.beginPath(); c.moveTo(x, 120 + l * 10); c.lineTo(x + 220, 120 + l * 10); c.stroke(); }
         c.fillStyle = '#222'; for (let n = 0; n < 4; n++) { c.beginPath(); c.ellipse(x + 30 + n * 50, 150 - n * 7, 6, 4.5, -0.4, 0, 7); c.fill(); c.fillRect(x + 35 + n * 50, 120 - n * 7, 2, 30); }
@@ -1311,6 +1314,7 @@ function drawBG() {
       } else if (th === 'cafe') {
         c.fillStyle = '#8a6a4a'; c.fillRect(x + 20, 400, 140, 10); c.fillRect(x + 30, 410, 6, 38); c.fillRect(x + 144, 410, 6, 38);
         c.fillStyle = '#fff'; c.fillRect(x + 150, 120, 70, 50); c.fillStyle = '#7a1f2b'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('TODAY:', x + 185, 136); c.fillText('MYSTERY', x + 185, 150); c.fillText('MEAT', x + 185, 162);
+        c.fillStyle = '#7a1f2b'; c.fillRect(x + 10, 96, 120, 22); c.fillStyle = '#e8b931'; c.font = 'bold 12px sans-serif'; c.fillText('CAFETORIUM', x + 70, 111);
       } else {
         c.fillStyle = 'rgba(90,50,20,.35)'; for (let i = 0; i < 6; i++) c.fillRect(x + i * 40, 320, 3, 128);
         c.fillStyle = '#f4ecd8'; c.fillRect(x + 40, 120, 60, 44); c.strokeStyle = '#7a5a20'; c.lineWidth = 4; c.strokeRect(x + 40, 120, 60, 44);
@@ -1344,6 +1348,22 @@ function drawBG() {
     if (th === 'road2') { const sx = 3200 - camX * 0.5; if (sx > -200 && sx < VW + 50) { c.fillStyle = '#2a6e3a'; c.fillRect(sx, 330, 150, 44); c.fillStyle = '#fff'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.fillText('PUSHMATAHA', sx + 75, 348); c.fillText('COUNTY LINE', sx + 75, 366); c.fillStyle = '#777'; c.fillRect(sx + 20, 374, 5, 74); c.fillRect(sx + 125, 374, 5, 74); } }
   }
 }
+// world x where the Level 1 outdoor intro ends and the hallway begins
+const A1_OUTDOOR_END = 22 * T;
+function drawOutdoorIntro() {
+  const c = ctx, ox = -Math.round(camX), edge = ox + A1_OUTDOOR_END;
+  if (edge <= 0) return;
+  c.save(); c.beginPath(); c.rect(0, 0, Math.min(VW, edge), VH); c.clip();
+  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#8ec6f0'); g.addColorStop(1, '#e3f0f7'); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  c.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 4; i++) { const cx2 = ox * 0.2 + 120 + i * 230; c.beginPath(); c.ellipse(cx2, 70 + (i % 2) * 34, 48, 15, 0, 0, 7); c.ellipse(cx2 + 28, 62 + (i % 2) * 34, 28, 13, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#9db87a'; c.fillRect(0, 380, VW, 70);
+  drawSchoolSign(c, ox + 20, GROUND * T);
+  drawSchoolFront(c, ox + 230, GROUND * T);
+  c.restore();
+  // doorway shadow where the hallway begins
+  if (edge < VW) { const sg = c.createLinearGradient(edge - 30, 0, edge + 10, 0); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,.35)'); c.fillStyle = sg; c.fillRect(edge - 30, 0, 40, GROUND * T); }
+}
 function drawTiles() {
   const c = ctx, th = L.theme, school = SCHOOL.includes(th);
   const c1 = Math.max(0, Math.floor(camX / T) - 1), c2 = Math.min(L.w - 1, Math.floor((camX + VW) / T) + 1);
@@ -1352,7 +1372,8 @@ function drawTiles() {
     const px = x * T, py = r * T;
     if (t === '#') {
       const top = !solid(tileAt(x, r - 1)) && tileAt(x, r - 1) !== '^';
-      if (school) { c.fillStyle = th === 'office' ? '#5a3f2a' : '#8b8f99'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(px, py, 1, T); c.fillRect(px, py, T, 1); if (top) { c.fillStyle = th === 'office' ? '#7a1f2b' : '#e8b931'; c.fillRect(px, py, T, 5); } if (((x + r) % 2) === 0) { c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(px, py, T, T); } }
+      if (L.id === 'a1' && px < A1_OUTDOOR_END) { c.fillStyle = '#8a5a2f'; c.fillRect(px, py, T, T); if (top) { c.fillStyle = '#5aa040'; c.fillRect(px, py, T, 9); c.fillStyle = '#cfc8ba'; if (x >= 8 && x <= 18) c.fillRect(px, py, T, 6); } }
+      else if (school) { c.fillStyle = th === 'office' ? '#5a3f2a' : '#8b8f99'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(px, py, 1, T); c.fillRect(px, py, T, 1); if (top) { c.fillStyle = th === 'office' ? '#7a1f2b' : '#e8b931'; c.fillRect(px, py, T, 5); } if (((x + r) % 2) === 0) { c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(px, py, T, T); } }
       else if (th === 'drawer') { c.fillStyle = '#8a5a30'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(px, py + 15, T, 2); if (top) { c.fillStyle = '#b07a44'; c.fillRect(px, py, T, 6); } }
       else { c.fillStyle = th === 'road2' ? '#a5602f' : '#8a5a2f'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(px + (x * 7) % 20, py + 12, 5, 4); if (top) { c.fillStyle = th === 'house' ? '#4a8a3a' : '#5aa040'; c.fillRect(px, py, T, 9); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(px, py + 8, T, 2); } }
     } else if (t === '=') {
@@ -1373,6 +1394,87 @@ function drawTiles() {
       } else { c.fillStyle = 'rgba(122,31,43,.85)'; c.fillRect(px, py, T, T); c.strokeStyle = 'rgba(232,185,49,.5)'; c.lineWidth = 1; c.strokeRect(px + 0.5, py + 0.5, T - 1, T - 1); }
     }
   }
+}
+function brickFill(c, x, y, w, h, base) {
+  c.fillStyle = base; c.fillRect(x, y, w, h);
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  c.fillStyle = 'rgba(40,15,10,.28)';
+  for (let yy = 0, row = 0; yy < h; yy += 7, row++) {
+    c.fillRect(x, y + yy, w, 1);
+    for (let xx = (row % 2) * 8; xx < w; xx += 16) c.fillRect(x + xx, y + yy, 1, 7);
+  }
+  c.fillStyle = 'rgba(255,200,170,.06)';
+  for (let i = 0; i < w * h / 900; i++) c.fillRect(x + ((i * 97) % w), y + ((i * 53) % h), 7, 3);
+  c.restore();
+}
+function drawWampusFace(c, x, y, r, col) {
+  c.fillStyle = col;
+  c.beginPath(); c.moveTo(x - r * 0.9, y - r * 0.3); c.lineTo(x - r * 0.6, y - r * 1.15); c.lineTo(x - r * 0.15, y - r * 0.7); c.fill();
+  c.beginPath(); c.moveTo(x + r * 0.9, y - r * 0.3); c.lineTo(x + r * 0.6, y - r * 1.15); c.lineTo(x + r * 0.15, y - r * 0.7); c.fill();
+  c.beginPath(); c.arc(x, y, r * 0.85, 0, 7); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.55)';
+  c.beginPath(); c.moveTo(x - r * 0.5, y - r * 0.2); c.lineTo(x - r * 0.15, y - r * 0.05); c.lineTo(x - r * 0.5, y); c.fill();
+  c.beginPath(); c.moveTo(x + r * 0.5, y - r * 0.2); c.lineTo(x + r * 0.15, y - r * 0.05); c.lineTo(x + r * 0.5, y); c.fill();
+  c.beginPath(); c.moveTo(x - r * 0.35, y + r * 0.35); c.lineTo(x, y + r * 0.6); c.lineTo(x + r * 0.35, y + r * 0.35); c.lineTo(x, y + r * 0.45); c.fill();
+}
+// Atoka High front entrance: x = left edge, gy = ground line
+function drawSchoolFront(c, x, gy) {
+  c.save(); c.translate(x, gy);
+  // wings + hip roof
+  c.fillStyle = '#4a4e55'; c.beginPath(); c.moveTo(-6, -168); c.lineTo(486, -168); c.lineTo(450, -186); c.lineTo(30, -186); c.fill();
+  brickFill(c, 0, -170, 480, 170, '#8e3f31');
+  // wing windows
+  for (const wx of [30, 92, 352, 414]) {
+    c.fillStyle = '#e9e4da'; c.fillRect(wx - 3, -123, 46, 52);
+    c.fillStyle = '#5c6f86'; c.fillRect(wx, -120, 40, 46);
+    c.fillStyle = '#e9e4da'; c.fillRect(wx + 19, -120, 2, 46); c.fillRect(wx, -98, 40, 2);
+  }
+  // center gable
+  brickFill(c, 150, -232, 180, 232, '#93432f');
+  c.fillStyle = '#44484f'; c.beginPath(); c.moveTo(140, -228); c.lineTo(240, -268); c.lineTo(340, -228); c.lineTo(330, -224); c.lineTo(240, -258); c.lineTo(150, -224); c.fill();
+  c.fillStyle = '#cbbfa8'; c.beginPath(); c.moveTo(178, -212); c.lineTo(240, -238); c.lineTo(302, -212); c.lineTo(302, -66); c.lineTo(178, -66); c.fill();
+  c.strokeStyle = 'rgba(90,80,65,.45)'; c.lineWidth = 1;
+  for (let gx = 178; gx <= 302; gx += 31) { c.beginPath(); c.moveTo(gx, -238); c.lineTo(gx, -66); c.stroke(); }
+  for (let gyy = -212; gyy <= -66; gyy += 29) { c.beginPath(); c.moveTo(178, gyy); c.lineTo(302, gyy); c.stroke(); }
+  c.font = 'bold 82px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineWidth = 4; c.strokeStyle = '#4a0f18'; c.strokeText('A', 240, -138); c.fillStyle = '#8a1f30'; c.fillText('A', 240, -138);
+  // doors with Wampus Cat decals
+  c.fillStyle = '#2c3038'; c.fillRect(184, -84, 112, 66);
+  c.fillStyle = '#3d4450'; c.fillRect(189, -80, 49, 62); c.fillRect(242, -80, 49, 62);
+  c.fillStyle = '#9aa3ad'; c.fillRect(238, -80, 4, 62);
+  drawWampusFace(c, 213, -50, 14, 'rgba(170,200,215,.75)'); drawWampusFace(c, 267, -50, 14, 'rgba(170,200,215,.75)');
+  c.fillStyle = '#ddd'; c.beginPath(); c.arc(230, -86, 2.5, 0, 7); c.arc(252, -86, 2.5, 0, 7); c.fill();
+  // steps + ramps
+  c.fillStyle = '#d9d3c7';
+  for (let i = 0; i < 4; i++) c.fillRect(176 - i * 4, -18 + i * 4.5, 128 + i * 8, 4.5);
+  c.fillStyle = '#cfc8ba';
+  c.beginPath(); c.moveTo(176, -40); c.lineTo(176, -18); c.lineTo(110, 0); c.lineTo(96, 0); c.lineTo(96, -8); c.fill();
+  c.beginPath(); c.moveTo(304, -40); c.lineTo(304, -18); c.lineTo(370, 0); c.lineTo(384, 0); c.lineTo(384, -8); c.fill();
+  c.strokeStyle = '#8a1f30'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(170, -48); c.lineTo(104, -14); c.moveTo(310, -48); c.lineTo(376, -14); c.stroke();
+  // planters
+  c.fillStyle = '#5a3a2a'; c.fillRect(160, -30, 12, 10); c.fillRect(308, -30, 12, 10);
+  c.fillStyle = '#4f8a3a'; c.beginPath(); c.arc(166, -33, 7, 0, 7); c.arc(314, -33, 7, 0, 7); c.fill();
+  c.restore();
+}
+function drawSchoolSign(c, x, gy) {
+  c.save(); c.translate(x, gy);
+  // flags on poles behind the sign
+  const flap = Math.sin(gT * 0.08);
+  const poles = [[60, 150], [100, 175], [140, 150]];
+  c.fillStyle = '#c9ccd2'; for (const [px, ph] of poles) c.fillRect(px, -ph, 3, ph);
+  const flag = (px, ph, draw) => { c.save(); c.translate(px + 3, -ph + 4); c.transform(1, flap * 0.06, 0, 1, 0, 0); draw(); c.restore(); };
+  flag(100, 175, () => { for (let i = 0; i < 7; i++) { c.fillStyle = i % 2 ? '#fff' : '#b22234'; c.fillRect(0, i * 3.4, 40, 3.4); } c.fillStyle = '#3c3b6e'; c.fillRect(0, 0, 17, 13.6); c.fillStyle = '#fff'; for (let i = 0; i < 6; i++) c.fillRect(2 + (i % 3) * 5, 2 + Math.floor(i / 3) * 5, 1.5, 1.5); });
+  flag(60, 150, () => { c.fillStyle = '#7a1f2b'; c.fillRect(0, 0, 34, 22); c.fillStyle = '#e8b931'; c.font = 'bold 13px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('A', 17, 11.5); });
+  flag(140, 150, () => { c.fillStyle = '#3f7fbf'; c.fillRect(0, 0, 34, 22); c.fillStyle = '#d8c7a0'; c.beginPath(); c.ellipse(17, 10, 8, 5, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 4px sans-serif'; c.textAlign = 'center'; c.fillText('OKLAHOMA', 17, 19); });
+  // brick sign
+  brickFill(c, 0, -52, 200, 52, '#a64a35');
+  c.fillStyle = '#7a3324'; c.fillRect(-4, -56, 208, 6);
+  c.fillStyle = '#cfc8ba'; c.fillRect(-10, -4, 220, 6);
+  c.font = 'bold 14px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillText('ATOKA HIGH SCHOOL', 101, -25);
+  c.fillStyle = '#e3c25a'; c.fillText('ATOKA HIGH SCHOOL', 100, -26);
+  c.restore();
 }
 function drawHouse(c, x, groundY, s) {
   c.save(); c.translate(x, groundY); c.scale(s, s);
