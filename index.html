@@ -2642,7 +2642,9 @@ function drawCafetoriumBG() {
     c.fillStyle = '#8a5f38'; c.fillRect(sx - 6, 388, 242, 5);
     c.fillStyle = '#c9ccd2'; c.fillRect(sx + 246, 190, 3, 258); c.fillStyle = '#e8b931'; c.beginPath(); c.arc(sx + 247.5, 189, 4, 0, 7); c.fill();
     for (let i = 0; i < 7; i++) { c.fillStyle = i % 2 ? '#fff' : '#b22234'; c.fillRect(sx + 214, 200 + i * 4, 32, 4); }
-    c.fillStyle = '#3c3b6e'; c.fillRect(sx + 214, 200, 14, 16);
+    // the blue field goes in the upper corner next to the pole
+    c.fillStyle = '#3c3b6e'; c.fillRect(sx + 232, 200, 14, 16);
+    c.fillStyle = '#fff'; for (let i = 0; i < 9; i++) c.fillRect(sx + 234 + (i % 3) * 4 + (Math.floor(i / 3) % 2) * 1.5, 202 + Math.floor(i / 3) * 4.5, 1.4, 1.4);
   }
 }
 // speckled gray stone-look floor tile
