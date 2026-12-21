@@ -656,9 +656,9 @@ function drawCardCanvas(cvs, key, t = 0) {
     case 'sleep': o.closed = true; o.smile = false; o.bob = Math.sin(t * 0.06) * 0.8; note = Math.floor(t / 30) % 2 ? 'z' : 'Z z'; break; // Josh sleeps standing up
     case 'run': o.walk = true; pt = t * 2.4; o.bob = -Math.abs(Math.sin(t * 0.84)) * 1.5; break; // Tebes runs in place
     case 'swing': o.atk = u < 0.5 ? u * 2 : (1 - u) * 2; break;
-    case 'chair': { c.save(); c.translate(52, 110); c.scale(1.45, 1.45); drawRecliner(c, 0, 0, -1); c.restore(); o.sit = true; facing = -1; const yell = Math.floor(t / 70) % 2 === 0; o.yell = yell; o.smile = false; if (yell) note = 'DOOFY!'; break; }
+    case 'chair': { const yell = Math.floor(t / 70) % 2 === 0; c.save(); c.translate(60, 114); c.scale(1.35, 1.35); drawGrizzlyInChair(c, 0, 0, t, { yell }); c.restore(); if (yell) note = 'DOOFY!'; o.skip = true; break; }
   }
-  drawPerson(c, 24, 12, LOOKS[key], facing, pt, o);
+  if (!o.skip) drawPerson(c, 24, 12, LOOKS[key], facing, pt, o);
   if (key === 'adrianne') {
     const bx = st.anim === 'sit' ? 74 : 66;
     drawBear(c, bx, 88, -1, 0);
@@ -881,14 +881,34 @@ function lvGrizzly() {
   return L;
 }
 const VANNA_LOOK = { skin: '#f3d0b4', hair: '#f2d98c', style: 'long', shirt: '#c8102e', pants: '#c8102e', gown: true, smile: true };
-function drawRecliner(c, x, gy, f) {
+// Grizzly's brown recliner, side view. It faces left (toward the TV) when f = 1.
+// part: 'back' = everything behind the sitter, 'front' = the armrest in front of him, 'all' = both
+function drawRecliner(c, x, gy, f = 1, part = 'all') {
   c.save(); c.translate(x, gy); c.scale(f, 1);
-  c.fillStyle = '#5a3a22'; rr(c, -22, -26, 44, 26, 6); c.fill();              // seat
-  c.fillStyle = '#6e4a2c'; rr(c, 10, -62, 16, 60, 7); c.fill();              // back
-  c.fillStyle = '#7a5434'; rr(c, -24, -36, 12, 18, 5); c.fill(); rr(c, 6, -36, 12, 18, 5); c.fill(); // arms
-  c.fillStyle = '#4a2e1a'; rr(c, -34, -16, 16, 8, 3); c.fill();               // footrest out
-  c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(12, -58, 4, 50);
+  if (part !== 'front') {
+    c.fillStyle = '#3e2716'; rr(c, -18, -9, 36, 9, 3); c.fill();                       // base
+    c.strokeStyle = '#3e2716'; c.lineWidth = 3; c.beginPath(); c.moveTo(-20, -12); c.lineTo(-34, -18); c.stroke(); // footrest arm
+    c.fillStyle = '#5e3c22'; rr(c, -46, -24, 18, 9, 4); c.fill();                     // footrest (out)
+    c.fillStyle = '#6e4a2c'; rr(c, 9, -70, 18, 66, 8); c.fill();                      // tall back cushion (away from TV)
+    c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(12, -66, 4, 56);
+    c.fillStyle = '#5a3a22'; rr(c, -24, -30, 48, 22, 7); c.fill();                    // seat
+    c.fillStyle = '#6a4630'; rr(c, -22, -32, 40, 6, 3); c.fill();                     // seat cushion
+  }
+  if (part !== 'back') {
+    c.fillStyle = '#7a5434'; rr(c, -24, -42, 40, 13, 6); c.fill();                   // armrest (in front of him)
+    c.fillStyle = '#86603c'; c.beginPath(); c.arc(-22, -35.5, 6.5, 0, 7); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(-24, -31, 40, 2);
+  }
   c.restore();
+}
+// Grizzly sitting in his recliner facing the TV (left). cx = chair center, gy = floor.
+function drawGrizzlyInChair(c, cx, gy, t, o = {}) {
+  drawRecliner(c, cx, gy, 1, 'back');
+  drawPerson(c, cx - 7, gy - 72, LOOKS.grizzly, -1, t, { sit: true, yell: o.yell, closed: o.closed, armAng: o.armAng });
+  drawRecliner(c, cx, gy, 1, 'front');
+  // legs stretched out on the footrest, socks toward the TV
+  c.fillStyle = LOOKS.grizzly.pants; rr(c, cx - 40, gy - 31, 40, 7, 3); c.fill();
+  c.fillStyle = '#e8e8e8'; rr(c, cx - 47, gy - 33, 9, 9, 3); c.fill();
 }
 function drawTV(c, x, gy, t, on = true) {
   c.save(); c.translate(x, gy);
@@ -2433,7 +2453,7 @@ function render() {
   if (L.id === 'r1' && camX < 900) { ctx.save(); drawSchoolSign(ctx, -Math.round(camX) - 150, GROUND * T); drawSchoolFront(ctx, -Math.round(camX) + 70 - 480 + 380, GROUND * T); ctx.restore(); }
   ctx.save(); ctx.translate(-Math.round(camX), 0);
   drawTiles();
-  if (L.id === 'g1') { drawTV(ctx, 3 * T, GROUND * T, gT, true); drawRecliner(ctx, 8 * T + 11, GROUND * T, -1); }
+  if (L.id === 'g1') { drawTV(ctx, 3 * T, GROUND * T, gT, true); if (!(boss && boss.phase === 'sit')) drawRecliner(ctx, 8 * T + 11, GROUND * T, 1); }
   if (L.kubota && !L.kubota.used) { drawKubotaSide(ctx, L.kubota.c * T, GROUND * T, gT); if (gT % 80 < 50) txt(ctx, '⬇ Kubota RTV', L.kubota.c * T, GROUND * T - 100, 13, '#ffe680'); }
   for (const q of puddles) { ctx.fillStyle = `rgba(232,240,215,${Math.min(0.85, q.life / 60)})`; ctx.beginPath(); ctx.ellipse(q.x, GROUND * T - 2, q.w / 2, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(160,200,110,.5)'; ctx.beginPath(); ctx.ellipse(q.x - 10, GROUND * T - 3, 10, 2.5, 0, 0, 7); ctx.fill(); }
   drawExit();
@@ -2980,7 +3000,7 @@ function drawBoss() {
 }
 function drawBossBody(b, c, intro) {
   if (b.type === 'grizzly') {
-    if (b.phase === 'sit') drawGrizzly(c, 8 * T, GROUND * T - 44, b.facing, gT, { sit: true, yell: b.yelling > 0 });
+    if (b.phase === 'sit') drawGrizzlyInChair(c, 8 * T + 11, GROUND * T, gT, { yell: b.yelling > 0 });
     else drawHulkGrizzly(c, b, gT);
     return;
   }
