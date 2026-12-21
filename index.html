@@ -659,7 +659,25 @@ function drawCardCanvas(cvs, key, t = 0) {
     case 'chair': { c.save(); c.translate(52, 110); c.scale(1.45, 1.45); drawRecliner(c, 0, 0, -1); c.restore(); o.sit = true; facing = -1; const yell = Math.floor(t / 70) % 2 === 0; o.yell = yell; o.smile = false; if (yell) note = 'DOOFY!'; break; }
   }
   drawPerson(c, 24, 12, LOOKS[key], facing, pt, o);
-  if (key === 'adrianne') drawBear(c, st.anim === 'sit' ? 74 : 66, 88, -1, 0);
+  if (key === 'adrianne') {
+    const bx = st.anim === 'sit' ? 74 : 66;
+    drawBear(c, bx, 88, -1, 0);
+    // rare: Bear holds up a little "Goodbye, cruel world." sign, then sighs and puts it away
+    let bs = IDLE.bearSign; if (!bs) bs = IDLE.bearSign = { next: t + rand(900, 2400), end: 0 };
+    if (!bs.end && t >= bs.next) bs.end = t + 300;
+    if (bs.end) {
+      const left = bs.end - t, up = Math.min(1, (300 - left) / 20, left / 20);
+      if (up > 0) {
+        const sy = 66 + (1 - up) * 24;
+        c.strokeStyle = '#8a5a2a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx + 4, sy + 16); c.lineTo(bx + 4, 92); c.stroke();
+        c.fillStyle = '#fbf6e6'; c.strokeStyle = '#555'; c.lineWidth = 1; c.fillRect(bx - 22, sy - 4, 40, 22); c.strokeRect(bx - 22, sy - 4, 40, 22);
+        c.fillStyle = '#333'; c.font = 'italic 7px "Comic Sans MS", cursive'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('Goodbye,', bx - 2, sy + 3); c.fillText('cruel world.', bx - 2, sy + 11);
+      }
+      if (left < 40 && left > 0) txt(c, '*sigh*', bx - 4, 60, 9, '#fff', 'center', '#000');
+      if (left <= 0) { bs.end = 0; bs.next = t + rand(1800, 4200); }
+    }
+  }
   if (note) txt(c, note, key === 'josh' ? 72 : 70, key === 'josh' ? 14 - (t % 60) / 10 : 16, key === 'josh' ? 13 : 12, '#fff', 'center', '#000');
 }
 function animateMenu(t) {
