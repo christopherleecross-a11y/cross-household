@@ -1177,7 +1177,7 @@ function grizzlyOpening() {
   b.phase = 'sit'; b.x = 8 * T; b.facing = -1;
   const greet = ch === 'josh' ? 'Some FAT BUM ate all my cookies!' : ch === 'chris' ? 'PIG!' : ch === 'spencer' ? 'Who let the teacher in? DOOFY!' : ch === 'grizzly' ? 'Wait... is that ME? DOOFY!' : 'Oh. It\'s you. DOOFY!';
   let vanna = null;
-  const J = hasJ ? 230 : 0;
+  const J = hasJ ? 330 : 0;
   const steps = [];
   cine = { t: 0, dur: 560 + J, zoom: 1.55, camSpeed: 0.06, fx: () => cine.focus ? cine.focus() : b.x + 11, fy: () => GROUND * T - 60,
     update(t) {
@@ -1190,7 +1190,7 @@ function grizzlyOpening() {
         if (t === 290) { C.focus = () => 3 * T; hasJ.say = { text: '*BARK BARK BARK BARK*', t: 120 }; hasJ.barkAt = true; }
         if (t === 330) { vanna = { kind: 'vanna', x: 3 * T, y: GROUND * T - 44, w: 22, vx: 0, t: 0, say: { text: 'AAAAAHHHHH!!!', t: 140 }, update(n) { n.t++; n.x += n.vx; const d = n.x - hasJ.x; n.y = GROUND * T - 44 - (Math.abs(d) < 60 && n.vx ? Math.cos(d / 60 * Math.PI / 2) * 46 : 0); } }; npcs.push(vanna); burst(3 * T, GROUND * T - 80, '#fff8a0', 24, 4); flash = 6; }
         if (t === 360 && vanna) { vanna.vx = 5.6; C.focus = () => vanna ? Math.min(vanna.x, 28 * T) : 7 * T; hasJ.chaseX = true; }
-        if (t === 470) { C.focus = () => b.x + 11; b.say = { text: '...Well. She had it comin\'.', t: 80 }; npcs = npcs.filter(n => n !== vanna); vanna = null; pets = pets.filter(x => x.kind !== 'jorgen'); L.jorgenGone = true; }
+        if (t === 470) { C.focus = () => b.x + 11; b.say = { text: '...Well. She had it comin\'.', t: 140 }; npcs = npcs.filter(n => n !== vanna); vanna = null; pets = pets.filter(x => x.kind !== 'jorgen'); L.jorgenGone = true; }
       }
       if (t === 270 + J) { C.focus = () => b.x + 11; b.facing = 1; b.say = { text: 'You want some pork chops?', t: 110 }; }
       if (t === 330 + J) { C.plate = 1; }
