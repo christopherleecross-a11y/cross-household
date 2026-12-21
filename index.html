@@ -72,6 +72,10 @@
   #touch .tb.on{background:rgba(232,185,49,.7);color:#000}
   .toastline{color:#8f8;font-weight:bold}
   .warn{color:#ffb3b3}
+  .profrow{display:flex;align-items:center;gap:6px;background:#140a0e;border:2px solid #3a1c25;border-radius:10px;padding:6px 10px;margin:6px 0}
+  .profrow.on{border-color:var(--gold)}
+  .profrow .pn{flex:1;font-weight:bold}
+  .profrow small{display:block;opacity:.75;font-weight:normal}
 </style>
 </head>
 <body>
@@ -82,6 +86,7 @@
   <div class="panel">
     <h1>Road to the Cross Household</h1>
     <p class="sub">Pick your character. Fight your way home.</p>
+    <div class="row" style="margin:-6px 0 6px"><button class="small" id="profBtn">👤 Player: <span id="profNameLbl"></span> (switch)</button></div>
     <div class="grid" id="charGrid"></div>
     <div class="info" id="charInfo"><div class="desc">Click a character to see what they can do.</div></div>
     <div class="row" style="margin-top:12px"><button class="big gold" id="playBtn" disabled>▶ PLAY</button></div>
@@ -94,11 +99,25 @@
         <b>Teagan's Shop</b> opens from the map and after each level.
       </div>
     </details>
-    <div class="row"><button class="small" id="muteBtn">🔊 Sound on</button><button class="small fsBtn" id="fsBtn">⛶ Full screen</button><button class="small" id="resetBtn">Reset save</button></div>
+    <div class="row"><button class="small" id="muteBtn">🔊 Sound on</button><button class="small fsBtn" id="fsBtn">⛶ Full screen</button><button class="small" id="resetBtn">↺ Restart game</button></div>
     <div class="row"><button class="small" id="exportBtn">💾 Copy save code</button><button class="small" id="importBtn">📥 Load save code</button></div>
     <div class="sub" id="saveNote" style="font-size:13px;margin:4px 0 0;min-height:1em"></div>
   </div>
 </div>
+
+<!-- PROFILES -->
+<div class="screen solid" id="profiles">
+  <div class="panel" style="max-width:620px">
+    <h2>Who's playing?</h2>
+    <p class="sub">Each player gets their own saved progress.</p>
+    <div id="profList"></div>
+    <div class="row" style="margin-top:10px"><input id="profName" maxlength="18" placeholder="Type your name" style="font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:2px solid var(--gold);background:#140a0e;color:var(--paper);width:220px"><button class="gold" id="profAdd">＋ New player</button></div>
+    <div class="row" style="margin-top:8px"><button id="profBack">Back</button></div>
+  </div>
+</div>
+
+<!-- CONFIRM -->
+<div class="screen" id="confirm"><div class="panel center" style="max-width:480px"><h2 id="confirmTitle">Are you sure?</h2><div id="confirmBody"></div><div class="row" style="margin-top:12px"><button id="confirmYes">Yes</button><button class="gold" id="confirmNo">No</button></div></div></div>
 
 <!-- MAP -->
 <div class="screen solid" id="map">
@@ -171,16 +190,27 @@ function fitWrap() {
 addEventListener('resize', fitWrap); fitWrap();
 
 // ====================== SAVE ======================
-const SAVE_KEY = 'crossHouseholdSave_v1';
+// Profiles: each player gets their own save. Profile "p1" keeps the original storage key,
+// so progress from before profiles existed is still there.
+const PROFILE_KEY = 'crossHouseholdProfiles_v1';
+function readKey(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+let profiles = readKey(PROFILE_KEY);
+const firstRun = !profiles && !readKey('crossHouseholdSave_v1');
+if (!profiles || !Array.isArray(profiles.order) || !profiles.order.length) profiles = { active: 'p1', order: ['p1'], names: { p1: 'Player 1' } };
+if (!profiles.order.includes(profiles.active)) profiles.active = profiles.order[0];
+function saveProfiles() { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profiles)); } catch (e) {} }
+function profKey(id) { return id === 'p1' ? 'crossHouseholdSave_v1' : 'crossHouseholdSave_v1_' + id; }
+function idbKey(id) { return id === 'p1' ? 'save' : 'save_' + id; }
+let SAVE_KEY = profKey(profiles.active), BACKUP_KEY = SAVE_KEY + '_backup';
 const DEFAULT_SAVE = () => ({
-  coins: 0, dews: 0, dewsFound: {}, unlocked: { spencer: false }, pets: { sven: false, jorgen: false },
-  progress: { atoka: 0, road: 0 }, items: { alcohol: 0, weed: 0, cocaine: 0, heroin: 0 },
+  coins: 0, dews: 0, dewsFound: {}, unlocked: { spencer: false, grizzly: false }, pets: { sven: false, jorgen: false, burger: false, crow: false },
+  progress: { atoka: 0, grizzly: 0, road: 0 }, items: { alcohol: 0, weed: 0, cocaine: 0, heroin: 0 },
   dewGun: false, hypno: false, vape: 0, maxHpBonus: 0, magnet: false, joshLevels: 0, beatGame: false,
-  curChar: null, curPet: null, muted: false
+  curChar: null, curPet: null, muted: false, spencerKnife: false, hats: { top: true }, hatsFound: {}, tebesHat: 'top',
+  crows: 0, vannaBones: 0, jorgenUp: 0
 });
 let save = DEFAULT_SAVE();
-const SAVE_VERSION = 1;          // bump only with a migration below; never change SAVE_KEY
-const BACKUP_KEY = SAVE_KEY + '_backup';
+const SAVE_VERSION = 2;          // bump only with a migration below; never change the storage keys
 function mergeSave(s) {
   // Start from defaults so new features added in updates get sane values,
   // then copy every saved value over them. Unknown/old fields are kept too.
@@ -190,7 +220,12 @@ function mergeSave(s) {
     if (out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) && s[k] && typeof s[k] === 'object') out[k] = Object.assign(out[k], s[k]);
     else if (s[k] !== undefined) out[k] = s[k];
   }
-  // migrations for future save versions go here, e.g. if ((s.v || 1) < 2) { ... }
+  const v = s.v || 1;
+  if (v < 2) {
+    // v2 added Mrs. Brooks as level 4 of Atoka High (Kerwin moved to level 5)
+    if (out.progress.atoka >= 4) out.progress.atoka = 5;
+    if (out.unlocked.spencer) out.spencerKnife = true;
+  }
   out.v = SAVE_VERSION;
   return out;
 }
@@ -200,7 +235,6 @@ function saveScore(s) { // how far along a save is, used to pick the best copy
   for (const k in p) n += (p[k] || 0) * 1000;
   return n + (s.coins || 0) + (s.beatGame ? 100000 : 0) + Object.values(s.unlocked || {}).filter(Boolean).length * 500;
 }
-function readKey(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 // IndexedDB mirror: survives some situations where localStorage gets cleared
 function idb(mode, fn) {
   return new Promise(res => {
@@ -213,12 +247,16 @@ function idb(mode, fn) {
   });
 }
 function loadSave() {
+  const id = profiles.active;
+  SAVE_KEY = profKey(id); BACKUP_KEY = SAVE_KEY + '_backup';
+  save = DEFAULT_SAVE();
   const a = readKey(SAVE_KEY), b = readKey(BACKUP_KEY);
   const best = saveScore(a) >= saveScore(b) ? a : b;
   if (best) save = mergeSave(best);
   // Check the IndexedDB copy too; if it is further along, restore it.
-  idb('readonly', st => st.get('save')).then(d => {
-    if (d && saveScore(d) > saveScore(save)) { save = mergeSave(d); persist(); if (typeof renderMenu === 'function' && state === 'menu') renderMenu(); }
+  idb('readonly', st => st.get(idbKey(id))).then(d => {
+    if (profiles.active !== id) return;
+    if (d && saveScore(mergeSave(d)) > saveScore(save)) { save = mergeSave(d); persist(); if (typeof renderMenu === 'function' && state === 'menu') renderMenu(); }
     else persist();
   });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
@@ -227,8 +265,10 @@ function persist() {
   save.v = SAVE_VERSION;
   const j = JSON.stringify(save);
   try { localStorage.setItem(SAVE_KEY, j); localStorage.setItem(BACKUP_KEY, j); } catch (e) {}
-  idb('readwrite', st => st.put(JSON.parse(j), 'save'));
+  const k = idbKey(profiles.active);
+  idb('readwrite', st => st.put(JSON.parse(j), k));
 }
+saveProfiles();
 loadSave();
 
 // ====================== AUDIO ======================
@@ -311,19 +351,20 @@ function setTouch(show) { $('touch').classList.toggle('show', show && isTouch); 
 
 // ====================== CHARACTERS ======================
 const CHARS = {
-  chris: { name: 'Chris', speed: 3.3, jump: 11, hp: 5, dmg: 1, reach: 30, melee: 'Punch',
+  chris: { name: 'Chris', speed: 3.3, jump: 11, hp: 5, dmg: 1, reach: 40, melee: 'Punch',
     perk: 'Math whiz: walks straight through every puzzle gate. Finds hidden Mountain Dews (only he can see them) — bring 5 to Teagan for the Mountain Dew Gun.',
-    quotes: ['What a poop!'] },
-  adrianne: { name: 'Adrianne', speed: 3.3, jump: 11, hp: 5, dmg: 1, reach: 30, melee: 'Punch',
+    quotes: ['What a poop!'], hurtQuotes: ['What a poop!', 'At least it\'s not porkchop.'] },
+  adrianne: { name: 'Adrianne', speed: 3.3, jump: 11, hp: 5, dmg: 1, reach: 40, melee: 'Punch',
     perk: 'Comes with Bear, an old pink stuffed bear who follows her and bites enemies for a little damage. Bear occasionally throws himself off a cliff. He comes back.',
-    quotes: ['What the crap, man!'] },
-  josh: { name: 'Josh', speed: 3.3, jump: 11, hp: 5, dmg: 1, reach: 30, melee: 'Punch',
+    quotes: ['What the crap, man!', '*says some Shakespeare crap*'], rare: ['Does anyone know the way to the Dollar Tree?'],
+    hurtQuotes: ['What the crap, man!'], rareHurt: ['Ow! That was in my blind spot!!'] },
+  josh: { name: 'Josh', speed: 3.3, jump: 11, hp: 5, dmg: 1, reach: 40, melee: 'Punch',
     perk: 'Insurance fraud: an extra 30 coins every 2 levels he clears. Mr. Karafotis does not like Josh — that fight is harder.',
     quotes: ['Ow, my neck. That\'s a claim.', 'I slipped. Totally real.'] },
-  tebes: { name: 'Tebes', speed: 4.3, jump: 11, hp: 4, dmg: 1.5, reach: 42, melee: 'Nails',
+  tebes: { name: 'Tebes', speed: 4.3, jump: 11, hp: 4, dmg: 1.5, reach: 52, melee: 'Nails',
     perk: 'Runs faster than everyone. Long fingernails reach farther and hit harder. One less heart. A completely normal human.',
     quotes: ['I am a regular human with regular hands.', 'Greetings, fellow person.'] },
-  spencer: { name: 'Mr. Spencer', speed: 3.4, jump: 11, hp: 5, dmg: 1.25, reach: 38, melee: 'Baseball Bat', throwKind: 'baseball', throwMax: 1,
+  spencer: { name: 'Mr. Spencer', speed: 3.4, jump: 11, hp: 5, dmg: 1.25, reach: 48, melee: 'Baseball Bat', throwKind: 'baseball', throwMax: 1,
     perk: 'Kindness buff: slowly heals, and some enemies are too charmed to fight him. Gets 30% off everything at Teagan\'s shop. Swings a baseball bat, and throws one powerful baseball per level.',
     quotes: ['You\'re all doing great!', 'Have a wonderful day!'] }
 };
@@ -364,10 +405,10 @@ function drawHeart(c, x, y, s, fill) {
   heartPath(c, x, y, s); c.lineWidth = 2; c.strokeStyle = '#000'; c.stroke();
 }
 function bubble(c, x, y, text) {
-  c.font = 'bold 13px "Trebuchet MS", Verdana, sans-serif';
-  const w = Math.min(260, c.measureText(text).width + 16), h = 24;
-  const bx = clamp(x - w / 2, 4, VW - w - 4), by = y - h - 10;
-  c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2;
+  c.font = 'bold 12px "Trebuchet MS", Verdana, sans-serif';
+  const w = Math.min(280, c.measureText(text).width + 14), h = 21;
+  const bx = clamp(x - w / 2, 4, VW - w - 4), by = Math.max(4, y - h - 16);
+  c.fillStyle = 'rgba(255,255,255,.9)'; c.strokeStyle = '#000'; c.lineWidth = 2;
   rr(c, bx, by, w, h, 8); c.fill(); c.stroke();
   c.beginPath(); c.moveTo(x - 5, by + h - 1); c.lineTo(x, by + h + 8); c.lineTo(x + 5, by + h - 1); c.fill();
   c.fillStyle = '#111'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, bx + w / 2, by + h / 2, w - 10);
@@ -413,7 +454,8 @@ function drawPerson(c, x, y, lk, facing, t, o = {}) {
   }
   // eye
   c.fillStyle = '#1a1a1a';
-  if (o.closed) { c.fillRect(2.5, 7, 3.5, 1.2); } else c.fillRect(3, 6, 2, 2);
+  if (o.scared) { c.fillStyle = '#fff'; c.beginPath(); c.arc(4, 6.6, 2.3, 0, 7); c.fill(); c.fillStyle = '#1a1a1a'; c.fillRect(4.6, 6, 1.2, 1.2); }
+  else if (o.closed) { c.fillRect(2.5, 7, 3.5, 1.2); } else c.fillRect(3, 6, 2, 2);
   if (lk.angry || o.red) { c.strokeStyle = '#1a1a1a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(1, 3.5); c.lineTo(6.5, 5.5); c.stroke(); }
   if (lk.glasses) {
     c.strokeStyle = '#111'; c.lineWidth = 1.2; c.strokeRect(1, 4.5, 6, 4.2);
@@ -421,7 +463,8 @@ function drawPerson(c, x, y, lk, facing, t, o = {}) {
   }
   // mouth
   c.strokeStyle = '#5a2a2a'; c.lineWidth = 1.2;
-  if (o.yell) { c.fillStyle = '#3a0d0d'; c.beginPath(); c.ellipse(4, 11, 2.5, 2.3, 0, 0, Math.PI * 2); c.fill(); }
+  if (o.scared) { c.fillStyle = '#3a0d0d'; c.beginPath(); c.ellipse(4, 11.3, 1.3, 1.6, 0, 0, 7); c.fill(); }
+  else if (o.yell) { c.fillStyle = '#3a0d0d'; c.beginPath(); c.ellipse(4, 11, 2.5, 2.3, 0, 0, Math.PI * 2); c.fill(); }
   else if (lk.smile || o.smile) { c.beginPath(); c.arc(3.5, 9.5, 2.5, 0.2, Math.PI - 0.2); c.stroke(); }
   else { c.beginPath(); c.moveTo(2.5, 11); c.lineTo(5.5, 11); c.stroke(); }
   // front arm
@@ -491,12 +534,28 @@ function drawSock(c, x, y, facing, t, o = {}) {
   c.restore();
 }
 
+let teaganScared = false, teaganPrevSay = null;
 function drawTeaganCanvas(t = 0) {
   const tc = $('teaganCv'), c = tc.getContext('2d'); c.clearRect(0, 0, 150, 190);
   c.fillStyle = '#2b1119'; c.fillRect(0, 140, 150, 50);
   // vape cycle: idle -> raise vape -> huff -> cough fit -> idle
-  const P = 480, ph = t % P;
+  const P = 480, ph = t % P, cyc = Math.floor(t / P);
   let armAng, hold, bob = 0, say = null;
+  // rarely: "Is Kerwin around?" — she looks terrified and starts sweating
+  const r = Math.abs(Math.sin(cyc * 12.9898 + 4.1) * 43758.5453) % 1;
+  const scared = cyc > 0 && r < 0.22 && ph >= 20 && ph < 135;
+  if (scared !== teaganScared) {
+    teaganScared = scared;
+    if (scared) { teaganPrevSay = $('teaganSay').textContent; $('teaganSay').textContent = save.curChar === 'spencer' ? 'Mr. Spencer... is... is Kerwin around?' : 'Is... is Kerwin around?'; }
+    else if (teaganPrevSay != null) { $('teaganSay').textContent = teaganPrevSay; teaganPrevSay = null; }
+  }
+  if (scared) {
+    drawPerson(c, 48 + Math.sin(t * 1.7) * 1.2, 24, LOOKS.teagan, Math.floor(t / 25) % 2 ? 1 : -1, 0, { scale: 2.4, scared: true });
+    for (let i = 0; i < 3; i++) { const sy = 40 + ((t * 0.8 + i * 13) % 34); c.fillStyle = '#9fd6ff'; c.beginPath(); c.moveTo(56 + i * 22, sy - 5); c.quadraticCurveTo(60 + i * 22, sy + 2, 56 + i * 22, sy + 3); c.quadraticCurveTo(52 + i * 22, sy + 2, 56 + i * 22, sy - 5); c.fill(); }
+    c.fillStyle = '#6b4a2a'; c.fillRect(0, 128, 150, 14);
+    txt(c, 'Is Kerwin around?', 75, 14, 12, '#fff', 'center', '#000');
+    return;
+  }
   if (ph >= 140 && ph < 190) { const u = (ph - 140) / 50; armAng = -2.75 * Math.min(1, u * 1.6); hold = 'vape'; }
   else if (ph >= 190 && ph < 240) { armAng = -2.75; hold = 'vape'; }
   else if (ph >= 240 && ph < 380) { const u = (ph - 240) / 140; armAng = -2.75 * Math.max(0, 1 - u * 3); hold = 'vape'; bob = Math.sin(ph * 1.3) > 0.4 ? -2.5 : 0; say = '*cough* *COUGH*'; }
@@ -694,7 +753,7 @@ let state = 'menu', L = null, curMi = 0, curLi = 0;
 let player, enemies, boss, pets, projectiles, particles, waves, floats, toasts;
 let camX = 0, levelCoins = 0, levelTime = 0, buffs = {}, blind = 0, wobble = 0, shake = 0, flash = 0;
 let bossActive = false, bossIntro = 0, quoteT = 0, curWeapon = 0, selItem = 0, puzzle = null, svenFound = false, levelDew = false;
-let gT = 0;
+let gT = 0, npcs = [], cine = null;
 
 const ITEM_KEYS = ['alcohol', 'weed', 'cocaine', 'heroin'];
 const ITEM_INFO = {
@@ -716,6 +775,16 @@ function weaponList() {
   if (save.hypno) w.push('Hypno Ray');
   return w;
 }
+function hitCrows() {}
+// every player hit has a 25% chance to crit for +50% damage
+function critDmg(d, x, y) {
+  if (Math.random() < 0.25) { floatText('CRIT!', x, y - 14, '#ffef5a', 18, 50); snd(1200, .06, 'square', .04); return d * 1.5; }
+  return d;
+}
+function hitEnemy(e, d, dir) { damageEnemy(e, critDmg(d, e.x + e.w / 2, e.y), dir); }
+function hitBoss(d) { if (boss) damageBoss(critDmg(d, boss.x + boss.w / 2, boss.y)); }
+// missions get harder as you go: later missions/levels have tougher, faster regular enemies
+function difficulty() { return 1 + curMi * 0.3 + curLi * 0.05; }
 function priceOf(p) { return save.curChar === 'spencer' ? Math.round(p * 0.7) : p; }
 
 function tileAt(c, r) { if (c < 0 || c >= L.w) return '#'; if (r < 0 || r >= ROWS) return ' '; return L.g[r][c]; }
@@ -743,13 +812,42 @@ function moveEnt(e) {
 function overlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
 function isPitCol(c) { return !solid(tileAt(c, GROUND)) && !solid(tileAt(c, ROWS - 1)) && c > 0 && c < L.w - 1; }
 function floatText(text, x, y, color = '#fff', size = 16, life = 70) { floats.push({ text, x, y, color, size, life, max: life }); }
-function toast(text, life = 200) { toasts.push({ text, life, max: life }); }
+function toast(text, life = 200) { if (toasts.some(t => t.text === text)) return; life = Math.round(life * 1.4); toasts.push({ text, life, max: life }); }
+// ---- dialogue manager: never more than 2 lines of dialogue on screen at once; each stays up longer ----
+function speakerList() {
+  const a = [];
+  if (player && player.say) a.push({ e: player, pr: 3 });
+  if (boss && boss.say && (bossActive || boss.dead || boss.type === 'swift' || cine)) a.push({ e: boss, pr: 4 });
+  for (const pet of pets) if (pet.say && !pet.gone) a.push({ e: pet, pr: 2 });
+  for (const e of enemies) if (e.say && !e.dead && e.x + e.w > camX && e.x < camX + VW) a.push({ e, pr: 1 });
+  for (const n of npcs) if (n.say) a.push({ e: n, pr: 4 });
+  return a;
+}
+function tickSays() {
+  // narration toasts: one at a time, in order
+  if (toasts.length) { toasts[0].life--; if (toasts[0].life <= 0) toasts.shift(); }
+  const list = speakerList();
+  for (const it of list) { const s = it.e.say; if (!s.init) { s.init = true; s.wait = 0; if (s.t < 2000) s.t = Math.max(190, Math.round(s.t * 1.7)); } }
+  let slots = 2 - (toasts.length ? 1 : 0) - list.filter(it => it.e.say.shown).length;
+  const waiting = list.filter(it => !it.e.say.shown).sort((a, b) => b.pr - a.pr);
+  // an important line (boss / cutscene) bumps the least important one already showing
+  if (waiting.length && waiting[0].pr >= 4 && slots <= 0) {
+    const low = list.filter(it => it.e.say.shown && it.pr < 4).sort((a, b) => a.pr - b.pr)[0];
+    if (low) { low.e.say = null; slots++; }
+  }
+  for (const it of waiting) {
+    if (slots > 0) { it.e.say.shown = true; slots--; }
+    else if (++it.e.say.wait > 240 && it.pr < 4) it.e.say = null;
+  }
+  for (const it of list) { const s = it.e.say; if (s && s.shown && --s.t <= 0) it.e.say = null; }
+}
 function burst(x, y, color, n = 12, spd = 3) { for (let i = 0; i < n; i++) particles.push({ x, y, vx: rand(-spd, spd), vy: rand(-spd, spd * 0.5), life: randi(20, 40), color, size: rand(2, 4) }); }
 function smoke(x, y, n = 6, life = 180) { for (let i = 0; i < n; i++) particles.push({ x: x + rand(-20, 20), y: y + rand(-14, 6), vx: rand(-.4, .4), vy: rand(-.5, -.1), life: life + randi(0, 60), max: life + 60, color: 'smoke', size: rand(16, 30) }); }
 
 function makeEnemy(d) {
   const S = { walker: { w: 26, h: 24, hp: 2 }, flyer: { w: 26, h: 18, hp: 1 }, roller: { w: 26, h: 26, hp: 3 } }[d.type];
-  const e = { type: d.type, w: S.w, h: S.h, hp: S.hp, maxHp: S.hp, x: d.c * T + 3, y: (d.r + 1) * T - S.h - 0.01, vx: 0, vy: 0, dir: -1, t: randi(0, 100), hurt: 0, dead: false, ally: false, cd: 0, cd2: 0, pacified: false };
+  const hp = Math.ceil(S.hp * difficulty());
+  const e = { type: d.type, w: S.w, h: S.h, hp, maxHp: hp, spd: 1 + (difficulty() - 1) * 0.4, stun: 0, x: d.c * T + 3, y: (d.r + 1) * T - S.h - 0.01, vx: 0, vy: 0, dir: -1, t: randi(0, 100), hurt: 0, dead: false, ally: false, cd: 0, cd2: 0, pacified: false };
   if (d.type === 'flyer') { e.y = d.r * T; e.baseY = e.y; }
   if (save.curChar === 'spencer' && Math.random() < 0.3) e.pacified = true;
   return e;
@@ -775,11 +873,11 @@ function startLevel(mi, li) {
   curMi = mi; curLi = li;
   const def = MISSIONS[mi].levels[li];
   L = def.build(); L.id = def.id;
-  player = { x: L.start.c * T + 5, y: GROUND * T - 44 - 0.01, w: 22, h: 44, vx: 0, vy: 0, facing: 1, hp: maxHp(), atk: 0, atkCd: 0, inv: 60, stuck: 0, mash: 0, slow: 0, kb: 0, kbv: 0, coyote: 0, jumpBuf: 0, say: null, walking: false, onGround: false, throws: throwMax() };
+  player = { x: L.start.c * T + 5, y: GROUND * T - 44 - 0.01, w: 22, h: 44, vx: 0, vy: 0, facing: 1, hp: maxHp(), atk: 0, atkCd: 0, inv: 60, stuck: 0, mash: 0, slow: 0, kb: 0, kbv: 0, coyote: 0, jumpBuf: 0, say: null, walking: false, onGround: false, throws: throwMax(), bonusKnife: save.spencerKnife ? 1 : 0, dewShots: 3 };
   enemies = L.enemies.map(makeEnemy);
   boss = L.boss ? makeBoss(L.boss) : null;
   bossActive = !!(boss && !L.arena); bossIntro = 0;
-  projectiles = []; particles = []; waves = []; floats = []; toasts = [];
+  projectiles = []; particles = []; waves = []; floats = []; toasts = []; npcs = []; cine = null;
   pets = [];
   if (save.curChar === 'adrianne') pets.push(makePet('bear'));
   if (save.curPet && save.pets[save.curPet]) pets.push(makePet(save.curPet));
@@ -805,16 +903,15 @@ function update() {
   updateEnemies(); updateBoss(); updatePets(); updateProjectiles(); updateWaves(); updatePickups();
   if (state !== 'play') return;
   updateParticles(); checkGates(); checkArena(); checkExit();
-  for (const t of toasts) t.life--; toasts = toasts.filter(t => t.life > 0);
+  tickSays();
   camX = clamp(player.x + 11 - VW * 0.42, 0, L.w * T - VW);
 }
 
 function updatePlayer() {
   const p = player, C = CHARS[save.curChar];
   if (p.inv > 0) p.inv--; if (p.atkCd > 0) p.atkCd--; if (p.atk > 0) p.atk--; if (p.slow > 0) p.slow--;
-  if (p.say) { p.say.t--; if (p.say.t <= 0) p.say = null; }
   // quotes
-  if (--quoteT <= 0) { quoteT = randi(1500, 3000); p.say = { text: pickOne(C.quotes), t: 150 }; }
+  if (--quoteT <= 0) { quoteT = randi(1500, 3000); if (!p.say) p.say = { text: C.rare && Math.random() < 0.08 ? pickOne(C.rare) : pickOne(C.quotes), t: 150 }; }
   // spencer regen
   if (save.curChar === 'spencer' && levelTime % 900 === 0 && p.hp < maxHp()) { p.hp = Math.min(maxHp(), p.hp + 0.5); floatText('+½ ♥ kindness', p.x + 11, p.y - 10, '#f9a'); }
   // stuck in Swift conversation
@@ -846,18 +943,19 @@ function updatePlayer() {
   if (p.y > ROWS * T + 30) { die('You fell.'); return; }
   // throw
   if (pressed('throw') && p.atkCd <= 0) {
-    if (p.throws > 0) {
-      const k = throwKind(), TI = THROWS[k];
-      p.throws--; p.atkCd = 18; p.atk = 10; SFX.shoot();
+    if (p.throws > 0 || p.bonusKnife > 0) {
+      const useBonus = p.throws <= 0, k = useBonus ? 'knife' : throwKind(), TI = THROWS[k];
+      if (useBonus) p.bonusKnife--; else p.throws--; p.atkCd = 18; p.atk = 10; SFX.shoot();
       projectiles.push({ type: k, owner: 'p', x: p.x + 11 + p.facing * 14, y: p.y + 24, vx: p.facing * TI.speed, vy: -0.6, grav: k === 'baseball' ? 0.06 : 0.09, r: k === 'baseball' ? 9 : 8, life: 110, spin: 0, dir: p.facing });
-      floatText(`${TI.icon} ${p.throws} left`, p.x + 11, p.y - 20, '#ffe680', 13);
+      floatText(`${TI.icon} ${p.throws + p.bonusKnife} left`, p.x + 11, p.y - 20, '#ffe680', 13);
     } else floatText(`Out of ${THROWS[throwKind()].name.toLowerCase()}s this level`, p.x + 11, p.y - 20, '#bbb', 12);
   }
   // attack
   if (pressed('attack') && p.atkCd <= 0) {
     const w = weaponList()[curWeapon];
-    if (w === 'Dew Gun') {
-      p.atkCd = 28; p.atk = 8; SFX.shoot();
+    if (w === 'Dew Gun' && p.dewShots <= 0) { p.atkCd = 20; floatText('Out of Dew cans this level', p.x + 11, p.y - 20, '#bbb', 12); }
+    else if (w === 'Dew Gun') {
+      p.dewShots--; p.atkCd = 28; p.atk = 8; SFX.shoot();
       projectiles.push({ type: 'can', owner: 'p', x: p.x + 11 + p.facing * 14, y: p.y + 18, vx: p.facing * 7.5, vy: -2.5, grav: 0.15, r: 6, life: 120, spin: 0 });
     } else if (w === 'Hypno Ray') {
       p.atkCd = 45; p.atk = 8; SFX.zap();
@@ -866,8 +964,9 @@ function updatePlayer() {
       p.atkCd = 22; p.atk = 14; SFX.hit();
       const reach = C.reach;
       const hb = { x: p.facing > 0 ? p.x + p.w - 4 : p.x - reach + 4, y: p.y + 6, w: reach, h: 30 };
-      for (const e of enemies) if (!e.dead && !e.ally && overlap(hb, e)) damageEnemy(e, C.dmg, p.facing);
-      if (boss && bossActive && !boss.dead && overlap(hb, boss)) damageBoss(C.dmg);
+      for (const e of enemies) if (!e.dead && !e.ally && overlap(hb, e)) hitEnemy(e, C.dmg, p.facing);
+      if (boss && bossActive && !boss.dead && overlap(hb, boss)) hitBoss(C.dmg);
+      hitCrows(hb, C.dmg);
       particles.push({ x: hb.x + hb.w / 2, y: hb.y + 14, vx: 0, vy: 0, life: 8, color: 'slash', size: reach, dir: p.facing });
     }
   }
@@ -880,7 +979,9 @@ function hurtPlayer(d, srcX, force) {
   p.hp -= d; p.inv = 60; SFX.hurt(); shake = 8;
   if (srcX !== undefined) { p.kb = 10; p.kbv = (p.x + 11 > srcX ? 1 : -1) * 5; p.vy = -5; }
   floatText('-' + d, p.x + 11, p.y - 6, '#ff6070');
-  if ((save.curChar === 'chris' || save.curChar === 'adrianne') && Math.random() < 0.3) p.say = { text: CHARS[save.curChar].quotes[0], t: 120 };
+  const HC = CHARS[save.curChar];
+  if (HC.rareHurt && Math.random() < 0.08) p.say = { text: pickOne(HC.rareHurt), t: 120 };
+  else if (HC.hurtQuotes && !p.say && Math.random() < 0.3) p.say = { text: pickOne(HC.hurtQuotes), t: 120 };
   if (p.hp <= 0.001) die(pickOne(['That\'ll leave a mark.', 'Ouch.', 'Not your finest moment.']));
 }
 
@@ -970,9 +1071,8 @@ function updateAlly(e) {
 }
 
 function updateBoss() {
-  if (!boss || boss.dead) { if (boss && boss.say) { boss.say.t--; if (boss.say.t <= 0) boss.say = null; } return; }
+  if (!boss || boss.dead) return;
   const b = boss, p = player;
-  if (b.say) { b.say.t--; if (b.say.t <= 0) b.say = null; }
   if (b.hurt > 0) b.hurt--;
   if (!bossActive) { if (b.type === 'memphis') { b.t++; memphisMove(b); } return; }
   b.t++;
@@ -1080,7 +1180,6 @@ function jorgenWillAttackBoss(b) { return ['kerwin', 'memphis'].includes(b.type)
 function updatePets() {
   const p = player;
   for (const pet of pets) {
-    if (pet.say) { pet.say.t--; if (pet.say.t <= 0) pet.say = null; }
     if (pet.gone > 0) {
       if (--pet.gone === 0) {
         pet.x = p.x - p.facing * 30; pet.y = p.y; pet.vy = 0; pet.state = 'follow';
@@ -1165,12 +1264,12 @@ function updateProjectiles() {
         const TI = THROWS[pr.type], hb = { x: pr.x - pr.r, y: pr.y - pr.r, w: pr.r * 2, h: pr.r * 2 };
         if (tileHit) { pr.life = 0; burst(pr.x, pr.y, pr.type === 'knife' ? '#ccd' : '#fff', 6, 2); continue; }
         for (const e of enemies) if (!e.dead && !e.ally && overlap(hb, e)) {
-          damageEnemy(e, TI.dmg, pr.dir); pr.life = 0;
+          hitEnemy(e, TI.dmg, pr.dir); pr.life = 0;
           if (pr.type === 'baseball') { shake = 7; SFX.boom(); burst(pr.x, pr.y, '#fff', 14, 4); floatText('HOME RUN!', pr.x, pr.y - 20, '#ffe680', 16); }
           break;
         }
         if (pr.life > 0 && boss && bossActive && !boss.dead && overlap(hb, boss)) {
-          damageBoss(TI.bossDmg); pr.life = 0;
+          hitBoss(TI.bossDmg); pr.life = 0;
           if (pr.type === 'baseball') { shake = 9; SFX.boom(); burst(pr.x, pr.y, '#fff', 18, 5); floatText('HOME RUN!', pr.x, pr.y - 20, '#ffe680', 18); }
         }
       } else if (pr.type === 'can') {
@@ -1180,8 +1279,8 @@ function updateProjectiles() {
         if (boom || pr.life <= 0) {
           pr.life = 0; SFX.boom(); shake = 6;
           burst(pr.x, pr.y, '#7fe04a', 22, 5); burst(pr.x, pr.y, '#ffef5a', 10, 3);
-          for (const e of enemies) if (!e.dead && !e.ally && Math.hypot(e.x + e.w / 2 - pr.x, e.y + e.h / 2 - pr.y) < 60) damageEnemy(e, 2, Math.sign(e.x - pr.x) || 1);
-          if (boss && bossActive && !boss.dead && Math.hypot(boss.x + boss.w / 2 - pr.x, boss.y + boss.h / 2 - pr.y) < 64) damageBoss(2);
+          for (const e of enemies) if (!e.dead && !e.ally && Math.hypot(e.x + e.w / 2 - pr.x, e.y + e.h / 2 - pr.y) < 60) hitEnemy(e, 2, Math.sign(e.x - pr.x) || 1);
+          if (boss && bossActive && !boss.dead && Math.hypot(boss.x + boss.w / 2 - pr.x, boss.y + boss.h / 2 - pr.y) < 64) hitBoss(2);
         }
       } else if (pr.type === 'hypno') {
         if (tileHit) { pr.life = 0; continue; }
@@ -1282,12 +1381,13 @@ function checkExit() {
 
 // ====================== PUZZLES ======================
 function makeQuestion() {
+  // plain arithmetic only (no variables); percents are only 10% or 5%
   const k = randi(0, 5); let q, ans;
   if (k === 0) { const a = randi(3, 12), b = randi(3, 12); q = `${a} × ${b}`; ans = a * b; }
   else if (k === 1) { const a = randi(14, 79), b = randi(12, 69); q = `${a} + ${b}`; ans = a + b; }
-  else if (k === 2) { const x = randi(2, 9), a = randi(2, 6), b = randi(1, 15); q = `Solve: ${a}x + ${b} = ${a * x + b}`; ans = x; }
+  else if (k === 2) { const b = randi(2, 9), a = randi(2, 12); q = `${a * b} ÷ ${b}`; ans = a; }
   else if (k === 3) { const n = randi(4, 15); q = `${n}²`; ans = n * n; }
-  else if (k === 4) { const pct = pickOne([10, 20, 25, 50, 75]), base = pickOne([20, 40, 60, 80, 120, 200]); q = `${pct}% of ${base}`; ans = pct * base / 100; }
+  else if (k === 4) { const pct = pickOne([10, 5]), base = pct === 10 ? randi(2, 40) * 10 : randi(1, 20) * 20; q = `${pct}% of ${base}`; ans = pct * base / 100; }
   else { const a = randi(40, 99), b = randi(11, 39); q = `${a} − ${b}`; ans = a - b; }
   const set = new Set([ans]);
   let guard = 0;
@@ -1314,6 +1414,7 @@ function answerPuzzle(i) {
   if (puzzle.choices[i] === puzzle.ans) {
     openGate(puzzle.gate); puzzle = null; state = 'play'; showScreen(null); setTouch(true);
     floatText('Correct!', player.x + 11, player.y - 20, '#8f8');
+    if (save.curChar === 'spencer' && Math.random() < 0.45) player.say = { text: 'Math is like baseball!', t: 130 };
   } else {
     SFX.wrong(); player.hp -= buffs.heroin ? 0.5 : 1; shake = 8;
     if (player.hp <= 0.001) { puzzle = null; die('Killed by math.'); return; }
@@ -1346,6 +1447,7 @@ function completeLevel() {
   const key = MISSIONS[curMi].id;
   if (save.progress[key] < curLi + 1) save.progress[key] = curLi + 1;
   if (L.id === 'a4' && !save.unlocked.spencer) { save.unlocked.spencer = true; lines.push('<p class="toastline">🎉 NEW CHARACTER UNLOCKED: Mr. Spencer!</p>'); }
+  if (L.id === 'a4' && !save.spencerKnife) { save.spencerKnife = true; lines.push('<p class="toastline">🔪 Mr. Spencer gave you an extra throwing knife! Every character gets +1 knife per level.</p>'); }
   if (L.id === 'a4') lines.push('<p>Mission 1 complete! Mission 2: The Road Home is open.</p>');
   if (svenFound) lines.push('<p class="toastline">🧦 NEW PET: Sven the sock (pick him on the character screen)</p>');
   if (L.id === 'r3' && !save.pets.jorgen) { save.pets.jorgen = true; lines.push('<p class="toastline">👊 NEW PET UNLOCKED: Jorgen!</p>'); }
@@ -1415,9 +1517,12 @@ function render() {
     ctx.fillStyle = q.color; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size);
   }
   // speech
-  if (player.say) bubbleWorld(player.x + 11, player.y - (save.curChar === 'tebes' ? 18 : 6), player.say.text);
-  if (boss && boss.say && (bossActive || boss.dead || boss.type === 'swift')) bubbleWorld(boss.x + boss.w / 2, boss.y - 8, boss.say.text);
-  for (const pet of pets) if (pet.say && !pet.gone) bubbleWorld(pet.x + 8, pet.y - 6, pet.say.text);
+  const shownSay = o => o.say && o.say.shown;
+  if (shownSay(player)) bubbleWorld(player.x + 11, player.y - (save.curChar === 'tebes' ? 18 : 6), player.say.text);
+  if (boss && shownSay(boss) && (bossActive || boss.dead || boss.type === 'swift' || cine)) bubbleWorld(boss.x + boss.w / 2, boss.y - 8 - (boss.sayY || 0), boss.say.text);
+  for (const pet of pets) if (shownSay(pet) && !pet.gone) bubbleWorld(pet.x + 8, pet.y - 6, pet.say.text);
+  for (const e of enemies) if (shownSay(e) && !e.dead) bubbleWorld(e.x + e.w / 2, e.y - 4, e.say.text);
+  for (const n of npcs) if (shownSay(n)) bubbleWorld(n.x + (n.w || 22) / 2, n.y - 6, n.say.text);
   if (L.cage && L.cage.open && levelTime % 400 < 200) bubbleWorld(L.cage.c * T + 16, (GROUND - 2) * T - 18, save.curChar === 'spencer' ? 'Thanks, me!' : 'Thank you, friend! You\'re a good egg.');
   for (const f of floats) { ctx.globalAlpha = Math.min(1, f.life / 20); txt(ctx, f.text, f.x, f.y, f.size, f.color); ctx.globalAlpha = 1; }
   ctx.restore();
@@ -1889,11 +1994,12 @@ function drawHUD() {
   c.fillStyle = 'rgba(20,8,12,.55)'; rr(c, VW - 318, 8, 310, 82, 10); c.fill();
   txt(c, L.name, VW - 14, 24, 14, '#e8b931', 'right');
   const w = weaponList();
-  txt(c, `Weapon: ${w[curWeapon]}${w.length > 1 ? '  [Tab/Y]' : ''}`, VW - 14, 44, 13, '#fff', 'right');
+  txt(c, `Weapon: ${w[curWeapon]}${w[curWeapon] === 'Dew Gun' ? ' (' + p.dewShots + ' left)' : ''}${w.length > 1 ? '  [Tab/Y]' : ''}`, VW - 14, 44, 13, '#fff', 'right');
   const ik = ITEM_KEYS[selItem];
   txt(c, `Item: ${ITEM_INFO[ik].icon} ${ITEM_INFO[ik].name} x${save.items[ik]}  [K/B use · Q/LB pick]`, VW - 14, 62, 12, save.items[ik] ? '#bfe' : '#999', 'right');
   const TI = THROWS[throwKind()];
-  txt(c, `Throw: ${TI.icon.repeat(Math.max(0, p.throws))}${p.throws ? '' : '—'}  [U/V · RT]`, VW - 14, 80, 12, p.throws ? '#ffe9a0' : '#999', 'right');
+  const tl = TI.icon.repeat(Math.max(0, p.throws)) + '🔪'.repeat(Math.max(0, p.bonusKnife));
+  txt(c, `Throw: ${tl || '—'}  [U/V · RT]`, VW - 14, 80, 12, tl ? '#ffe9a0' : '#999', 'right');
   // buffs
   let bx = 16; const by = save.curChar === 'chris' ? 106 : 84;
   for (const k of ['weed', 'cocaine', 'heroin']) if (buffs[k] > 0) { txt(c, `${ITEM_INFO[k].icon} ${Math.ceil(buffs[k] / 60)}s`, bx, by, 14, '#fff', 'left'); bx += 70; }
@@ -1923,16 +2029,17 @@ function drawHUD() {
     c.globalAlpha = 1;
   }
   // toasts
-  toasts.slice(-3).forEach((t, i) => {
+  if (toasts.length) {
+    const t = toasts[0];
     const a = Math.min(1, t.life / 30, (t.max - t.life) / 15 + 0.1);
-    c.globalAlpha = clamp(a, 0, 1);
-    c.font = 'bold 16px "Trebuchet MS", Verdana, sans-serif';
-    const tw = Math.min(VW - 40, c.measureText(t.text).width + 30);
-    c.fillStyle = 'rgba(20,8,12,.8)'; rr(c, VW / 2 - tw / 2, VH - 60 - i * 40, tw, 32, 10); c.fill();
-    c.strokeStyle = '#e8b931'; c.lineWidth = 2; c.stroke();
-    txt(c, t.text, VW / 2, VH - 44 - i * 40, 15, '#fff', 'center', null);
+    c.globalAlpha = clamp(a, 0, 1) * 0.92;
+    c.font = 'bold 15px "Trebuchet MS", Verdana, sans-serif';
+    const tw = Math.min(VW - 40, c.measureText(t.text).width + 28);
+    c.fillStyle = 'rgba(20,8,12,.78)'; rr(c, VW / 2 - tw / 2, VH - 44, tw, 30, 10); c.fill();
+    c.strokeStyle = 'rgba(232,185,49,.8)'; c.lineWidth = 2; c.stroke();
+    txt(c, t.text, VW / 2, VH - 29, 14, '#fff', 'center', null);
     c.globalAlpha = 1;
-  });
+  }
 }
 
 // ====================== SCREENS ======================
@@ -1970,6 +2077,7 @@ function renderMenu() {
     info.querySelectorAll('[data-pet]').forEach(b => b.onclick = () => { save.curPet = b.dataset.pet || null; persist(); renderMenu(); });
     $('playBtn').disabled = false;
   }
+  $('profNameLbl').textContent = profiles.names[profiles.active];
   showScreen('menu');
 }
 $('playBtn').onclick = () => { if (!menuSel || !CHARS[menuSel]) return; save.curChar = menuSel; persist(); curWeapon = 0; openMap(); };
@@ -1998,6 +2106,7 @@ $('mapChar').onclick = () => { menuSel = save.curChar; renderMenu(); };
 
 let shopReturn = 'map';
 function openShop(from) {
+  teaganScared = false; teaganPrevSay = null;
   shopReturn = from; state = 'shop'; setTouch(false); shopOpenT = uiT; drawTeaganCanvas(20);
   $('teaganSay').textContent = save.curChar === 'spencer' ? 'Oh. Mr. Spencer. You\'re too nice to me. Everything\'s 30% off for you.' :
     save.curChar === 'chris' ? pickOne(['Got any Mountain Dews for me? I collect them. For reasons.', 'Hi Chris. Don\'t tell anyone about my shop.']) :
@@ -2059,7 +2168,62 @@ $('importBtn').onclick = () => {
     saveNote('Save loaded!');
   } catch (e) { alert("That save code didn't work. Make sure you copied the whole thing."); }
 };
-$('resetBtn').onclick = () => { if (confirm('Erase all progress, coins, and unlocks?')) { save = DEFAULT_SAVE(); persist(); menuSel = null; renderMenu(); } };
+// ---- confirm dialog (works with mouse, keyboard and controller) ----
+let confirmNo = null;
+function askConfirm(title, body, yesLabel, onYes, onNo) {
+  $('confirmTitle').textContent = title; $('confirmBody').innerHTML = body; $('confirmYes').textContent = yesLabel;
+  $('confirmYes').onclick = () => onYes(); confirmNo = onNo; showScreen('confirm');
+}
+$('confirmNo').onclick = () => confirmNo && confirmNo();
+$('resetBtn').onclick = () => askConfirm('Restart the game?', `<p>Are you sure you want to restart? <b>${escHtml(profiles.names[profiles.active])}</b> will lose all progress, coins, items and unlocks.</p><p>This can't be undone.</p>`, 'Yes, restart',
+  () => { save = DEFAULT_SAVE(); persist(); menuSel = null; renderMenu(); saveNote('Game restarted.'); }, () => renderMenu());
+// ---- profiles ----
+function escHtml(t) { return String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+let profReturn = 'menu', welcome = false;
+function profSummary(id) {
+  const d = mergeSave(readKey(profKey(id)) || readKey(profKey(id) + '_backup'));
+  const done = MISSIONS.reduce((n, m) => n + Math.min(d.progress[m.id] || 0, m.levels.length), 0), all = MISSIONS.reduce((n, m) => n + m.levels.length, 0);
+  return `${done}/${all} levels · ${d.coins} coins${d.beatGame ? ' · 🏠 beat the game' : ''}`;
+}
+function switchProfile(id) {
+  persist(); profiles.active = id; saveProfiles(); loadSave(); menuSel = save.curChar && CHARS[save.curChar] ? save.curChar : null;
+  for (const k in IDLE) delete IDLE[k]; renderMenu();
+}
+function openProfiles(from) {
+  profReturn = from || 'menu'; state = 'profiles';
+  const box = $('profList'); box.innerHTML = '';
+  for (const id of profiles.order) {
+    const d = document.createElement('div'); d.className = 'profrow' + (id === profiles.active ? ' on' : '');
+    d.innerHTML = `<div class="pn">${escHtml(profiles.names[id])}${id === profiles.active ? ' ✓' : ''}<small>${profSummary(id)}</small></div>`;
+    d.appendChild(mkBtn(id === profiles.active ? 'Playing' : '▶ Play', () => switchProfile(id), 'small gold'));
+    d.appendChild(mkBtn('✏️ Rename', () => {
+      const typed = $('profName').value.trim();
+      const nm = (typed || prompt('New name:', profiles.names[id]) || '').trim().slice(0, 18);
+      if (nm) { profiles.names[id] = nm; saveProfiles(); $('profName').value = ''; openProfiles(profReturn); }
+    }, 'small'));
+    if (profiles.order.length > 1) d.appendChild(mkBtn('🗑', () => askConfirm('Delete player?', `<p>Delete <b>${escHtml(profiles.names[id])}</b> and all of their progress?</p>`, 'Yes, delete', () => {
+      profiles.order = profiles.order.filter(x => x !== id); delete profiles.names[id];
+      try { localStorage.removeItem(profKey(id)); localStorage.removeItem(profKey(id) + '_backup'); } catch (e) {}
+      idb('readwrite', st => st.delete(idbKey(id)));
+      if (profiles.active === id) { profiles.active = profiles.order[0]; saveProfiles(); loadSave(); menuSel = save.curChar; }
+      saveProfiles(); openProfiles(profReturn);
+    }, () => openProfiles(profReturn)), 'small'));
+    box.appendChild(d);
+  }
+  showScreen('profiles');
+}
+$('profAdd').onclick = () => {
+  const nm = $('profName').value.trim().slice(0, 18);
+  if (!nm) { $('profName').focus(); $('profName').placeholder = 'Type a name first'; return; }
+  if (welcome) { welcome = false; profiles.names.p1 = nm; saveProfiles(); $('profName').value = ''; $('profAdd').textContent = '＋ New player'; renderMenu(); return; }
+  let n = 2; while (profiles.order.includes('p' + n)) n++;
+  const id = 'p' + n; profiles.order.push(id); profiles.names[id] = nm; saveProfiles();
+  $('profName').value = ''; switchProfile(id);
+};
+$('profName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('profAdd').click(); });
+$('profName').addEventListener('keyup', e => e.stopPropagation());
+$('profBack').onclick = () => { if (welcome) { welcome = false; $('profAdd').textContent = '＋ New player'; } renderMenu(); };
+$('profBtn').onclick = () => openProfiles('menu');
 function toggleMute() { save.muted = !save.muted; persist(); $('muteBtn').textContent = save.muted ? '🔇 Sound off' : '🔊 Sound on'; }
 $('muteBtn').onclick = toggleMute;
 // ---- full screen ----
@@ -2096,7 +2260,7 @@ function step() {
 
 // ====================== CONTROLLER MENU NAVIGATION ======================
 // D-pad / left stick moves a highlight between buttons on any menu screen, A presses, B goes back.
-const BACK_BTN = { map: 'mapChar', shop: 'shopBack', pause: 'resumeBtn', puzzle: 'puzBack', dead: 'deadMap', win: 'winMap' };
+const BACK_BTN = { profiles: 'profBack', confirm: 'confirmNo', map: 'mapChar', shop: 'shopBack', pause: 'resumeBtn', puzzle: 'puzBack', dead: 'deadMap', win: 'winMap' };
 let uiFocus = null, uiPrevBtn = [], uiHeld = { dir: null, next: 0 }, uiPadSeen = false;
 function activeScreen() { return document.querySelector('.screen.show'); }
 function uiFocusables(scr) {
@@ -2186,6 +2350,7 @@ function frame(ts) {
   uiPadNav(ts);
 }
 renderMenu();
+if (firstRun) { welcome = true; openProfiles('menu'); $('profList').innerHTML = '<p class="center">Welcome! Type your name and press the button to start.</p>'; $('profAdd').textContent = '▶ Start'; }
 requestAnimationFrame(frame);
 </script>
 </body>
