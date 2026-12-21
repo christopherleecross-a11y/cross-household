@@ -96,7 +96,10 @@
         <b>Keyboard:</b> <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move · <kbd>Space</kbd>/<kbd>W</kbd>/<kbd>↑</kbd> jump · <kbd>J</kbd>/<kbd>X</kbd> attack · <kbd>Tab</kbd>/<kbd>L</kbd> switch weapon · <kbd>Q</kbd> pick item · <kbd>K</kbd>/<kbd>C</kbd> use item · <kbd>U</kbd>/<kbd>V</kbd> throw · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>F</kbd> full screen<br>
         <b>Xbox controller:</b> stick/D-pad move · <b>A</b> jump · <b>X</b> attack · <b>Y</b> switch weapon · <b>B</b> use item · <b>LB/RB</b> pick item · <b>Menu</b> pause · <b>RT/LT</b> throw. In menus: D-pad/stick moves the highlight, <b>A</b> selects, <b>B</b> goes back. On puzzle gates, A/B/X/Y pick answers 1–4.<br>
         <b>Puzzle gates</b> (locked doors with a <b>?</b>) ask a math question. A wrong answer costs a heart. Chris just walks through them.<br>
-        <b>Teagan's Shop</b> opens from the map and after each level.
+        <b>Teagan's Shop</b> opens from the map and after each level.<br>
+        <b>Kubota RTV:</b> steer with ←/→ (or the stick). Jump speeds up, Use Item slows down. Don't hit the cows.<br>
+        <b>Bosses</b> flash a red <b>!</b> right before a big attack — learn their patterns. Every hit has a 25% chance to crit for 50% more damage.<br>
+        <b>Players:</b> tap the 👤 button at the top to switch players or add a new one. Each player has their own save.
       </div>
     </details>
     <div class="row"><button class="small" id="muteBtn">🔊 Sound on</button><button class="small fsBtn" id="fsBtn">⛶ Full screen</button><button class="small" id="resetBtn">↺ Restart game</button></div>
@@ -364,6 +367,9 @@ const CHARS = {
   tebes: { name: 'Tebes', speed: 4.3, jump: 11, hp: 4, dmg: 1.5, reach: 52, melee: 'Nails',
     perk: 'Runs faster than everyone. Long fingernails reach farther and hit harder. One less heart. A completely normal human.',
     quotes: ['I am a regular human with regular hands.', 'Greetings, fellow person.'] },
+  grizzly: { name: 'Grizzly', speed: 2.9, jump: 10.6, hp: 5, dmg: 1.6, reach: 40, melee: 'Porkchops', attackKind: 'porkchop',
+    perk: 'Throws unlimited raw pork chops (with a little delay between throws) that do decent damage. Slightly slower than everyone else. Yells "DOOFY!" a lot.',
+    quotes: ['DOOFY!', 'DOOFY!!!', 'GO FOR AN S!', 'Anybody want a pork chop?', 'DOOFY!', 'Some fat bum ate all my cookies.'] },
   spencer: { name: 'Mr. Spencer', speed: 3.4, jump: 11, hp: 5, dmg: 1.25, reach: 48, melee: 'Baseball Bat', throwKind: 'baseball', throwMax: 1,
     perk: 'Kindness buff: slowly heals, and some enemies are too charmed to fight him. Gets 30% off everything at Teagan\'s shop. Swings a baseball bat, and throws one powerful baseball per level.',
     quotes: ['You\'re all doing great!', 'Have a wonderful day!'] }
@@ -379,6 +385,7 @@ const LOOKS = {
   memphis: { skin: '#f3cdb0', hair: '#a0522d', style: 'long', shirt: '#e88fb0', pants: '#4a4a66' },
   kerwin: { skin: '#efc29d', style: 'bald', shine: true, shirt: '#4a4e5a', pants: '#2e3038', tie: '#7a1f2b', suit: true, angry: true },
   brooks: { skin: '#f2c9a8', hair: '#6b4226', style: 'curly', shirt: '#2f8a7a', pants: '#3a3550', braces: true, smile: true },
+  grizzly: { skin: '#efc6a4', hair: '#c4c4c4', style: 'short', shirt: '#8a3a2a', pants: '#4a4a5a', stache: '#9a9a9a', flannel: true },
   teagan: { skin: '#f5d3b6', hair: '#ecd27a', style: 'long', glasses: true, shirt: '#4b6fa8', pants: '#2f3445' }
 };
 
@@ -433,12 +440,14 @@ function drawPerson(c, x, y, lk, facing, t, o = {}) {
     c.save(); c.translate(xo, 16); c.rotate(ang); c.fillStyle = lk.shirt; c.fillRect(-2, 0, 4, 9);
     c.fillStyle = skin; c.fillRect(-2, 9, 4, 4); c.restore();
   };
-  if (o.sit) { leg(-2 * W, -3.1); leg(2 * W, -2.9); } else { leg(-2 * W, sw); leg(2 * W, -sw); }
+  if (lk.gown) { c.fillStyle = lk.pants; c.beginPath(); c.moveTo(-6, 28); c.lineTo(6, 28); c.lineTo(9 + sw * 2, 44); c.lineTo(-9 + sw * 2, 44); c.fill(); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-3 + (t % 10), 34, 1.5, 1.5); c.fillRect(3 - (t % 7), 39, 1.5, 1.5); }
+  else if (o.sit) { leg(-2 * W, -3.1); leg(2 * W, -2.9); } else { leg(-2 * W, sw); leg(2 * W, -sw); }
   arm(-3 * W, -sw * 0.6);
   // torso
   c.fillStyle = lk.shirt; rr(c, -7 * W, 14, 14 * W, 17, 3); c.fill();
   if (lk.belly) { c.fillStyle = lk.shirt; c.beginPath(); c.ellipse(3 * W, 25, 11, 8, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.15)'; c.lineWidth = 1; c.stroke(); }
   if (lk.suit) { c.fillStyle = '#e8e8e8'; c.beginPath(); c.moveTo(-2, 14); c.lineTo(2, 14); c.lineTo(0, 20); c.fill(); }
+  if (lk.flannel) { c.fillStyle = 'rgba(0,0,0,.22)'; for (let i = -6; i < 7; i += 4) c.fillRect(i, 14, 1.4, 17); c.fillRect(-7, 19, 14, 1.4); c.fillRect(-7, 25, 14, 1.4); }
   if (lk.tie) { c.fillStyle = lk.tie; c.fillRect(-1, 15, 2.5, 10); }
   if (lk.hat && lk.nails) { c.fillStyle = '#7a1f2b'; c.fillRect(-1, 15, 2, 3); }
   // head
@@ -456,6 +465,7 @@ function drawPerson(c, x, y, lk, facing, t, o = {}) {
     c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-1, 3, 3.5, 2, -0.3, 0, Math.PI * 2); c.fill();
     if (o.shine) { c.fillStyle = `rgba(255,255,200,${0.5 + 0.5 * Math.sin(t * 0.8)})`; c.beginPath(); c.arc(0, 2, 6 + o.shine * 10, 0, Math.PI * 2); c.fill(); }
   }
+  if (lk.stache) { c.fillStyle = lk.stache; c.fillRect(1.5, 9.2, 6.5, 1.8); }
   if (lk.beard) { c.fillStyle = lk.beard; c.fillRect(-1, 9, 8, 5); c.fillRect(-4, 6, 3, 7); }
   // eye
   c.fillStyle = '#1a1a1a';
@@ -608,7 +618,7 @@ function drawTeaganCanvas(t = 0) {
 
 // ---- character select idle animations ----
 const IDLE = {};
-const RARE = { chris: ['dew', 220], adrianne: ['sit', 720], josh: ['sleep', 380], tebes: ['run', 230], spencer: ['swing', 90] };
+const RARE = { chris: ['dew', 220], adrianne: ['sit', 720], josh: ['sleep', 380], tebes: ['run', 230], spencer: ['swing', 90], grizzly: ['chair', 420] };
 let menuCards = [];
 function idleState(key, t) {
   let st = IDLE[key];
@@ -646,6 +656,7 @@ function drawCardCanvas(cvs, key, t = 0) {
     case 'sleep': o.closed = true; o.smile = false; o.bob = Math.sin(t * 0.06) * 0.8; note = Math.floor(t / 30) % 2 ? 'z' : 'Z z'; break; // Josh sleeps standing up
     case 'run': o.walk = true; pt = t * 2.4; o.bob = -Math.abs(Math.sin(t * 0.84)) * 1.5; break; // Tebes runs in place
     case 'swing': o.atk = u < 0.5 ? u * 2 : (1 - u) * 2; break;
+    case 'chair': { c.save(); c.translate(52, 110); c.scale(1.45, 1.45); drawRecliner(c, 0, 0, -1); c.restore(); o.sit = true; facing = -1; const yell = Math.floor(t / 70) % 2 === 0; o.yell = yell; o.smile = false; if (yell) note = 'DOOFY!'; break; }
   }
   drawPerson(c, 24, 12, LOOKS[key], facing, pt, o);
   if (key === 'adrianne') drawBear(c, st.anim === 'sit' ? 74 : 66, 88, -1, 0);
@@ -814,13 +825,575 @@ function lvHouse() {
   return L;
 }
 
+// ====================== MISSION 2: GRIZZLY'S HOUSE ======================
+// checkpoints (used inside the long Mission 2 levels): retrying after a death starts from the last one
+let checkpoint = null, drive = null, puddles = [], ambientT = 300;
+function setCheckpoint(stage) { checkpoint = { lid: L.id, stage }; floatText('Checkpoint!', player.x + 11, player.y - 30, '#8ff', 15, 80); }
+function ambient() {
+  // mild background noises
+  if (--ambientT > 0) return;
+  ambientT = randi(160, 380);
+  if (L.id === 'g1' && camX < 30 * T) { for (let i = 0; i < 4; i++) setTimeout(() => snd(rand(180, 320), .07, 'triangle', .008), i * 90); }   // TV murmur
+  else if (L.theme === 'farm' || L.theme === 'pasture') {
+    const r = Math.random();
+    if (r < 0.4) { snd(3800, .03, 'sine', .006); setTimeout(() => snd(3800, .03, 'sine', .006), 70); setTimeout(() => snd(3800, .03, 'sine', .006), 140); } // crickets
+    else if (r < 0.7) snd(140, .7, 'sawtooth', .01, -40);   // distant moo
+    else snd(rand(1400, 2000), .12, 'sine', .008, 400);      // bird
+  }
+}
+
+// ---------- Grizzly's House (g1) ----------
+const G1_INSIDE = 30 * T;
+function lvGrizzly() {
+  const L = LB(150, 'farm', 'Level 1 — Grizzly\'s House');
+  ground(L, 0, 149);
+  L.start = { c: 15 };
+  // outside: the chase. Hay bales to hop over, a couple of platforms
+  for (const c of [38, 52, 63, 77, 88, 101]) L.g[GROUND - 1][c] = 'B';
+  L.g[GROUND - 2][63] = 'B'; L.g[GROUND - 1][64] = 'B';
+  coins(L, 33, 12, 4); coinArc(L, 37, 11, 3); coins(L, 44, 12, 6); coinArc(L, 51, 11, 3); plat(L, 56, 11, 3); coins(L, 56, 10, 3);
+  coinArc(L, 62, 10, 4); coins(L, 68, 12, 6); coinArc(L, 76, 11, 3); plat(L, 81, 11, 3); plat(L, 84, 8, 2); pick(L, 'dew', 84, 7);
+  coinArc(L, 87, 11, 3); coins(L, 92, 12, 6); coinArc(L, 100, 11, 3); coins(L, 105, 12, 6); pick(L, 'heart', 112, 12);
+  secretHat(L, 93, 'chef');
+  // arena behind the barn
+  L.arena = { c: 116 }; L.boss = { type: 'grizzly', c: 9 };
+  plat(L, 121, 11, 3); plat(L, 142, 11, 3); plat(L, 127, 8, 3); plat(L, 136, 8, 3); plat(L, 131, 11, 3);
+  L.exit = { c: 147, locked: true };
+  L.tips = [];
+  return L;
+}
+const VANNA_LOOK = { skin: '#f3d0b4', hair: '#f2d98c', style: 'long', shirt: '#c8102e', pants: '#c8102e', gown: true, smile: true };
+function drawRecliner(c, x, gy, f) {
+  c.save(); c.translate(x, gy); c.scale(f, 1);
+  c.fillStyle = '#5a3a22'; rr(c, -22, -26, 44, 26, 6); c.fill();              // seat
+  c.fillStyle = '#6e4a2c'; rr(c, 10, -62, 16, 60, 7); c.fill();              // back
+  c.fillStyle = '#7a5434'; rr(c, -24, -36, 12, 18, 5); c.fill(); rr(c, 6, -36, 12, 18, 5); c.fill(); // arms
+  c.fillStyle = '#4a2e1a'; rr(c, -34, -16, 16, 8, 3); c.fill();               // footrest out
+  c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(12, -58, 4, 50);
+  c.restore();
+}
+function drawTV(c, x, gy, t, on = true) {
+  c.save(); c.translate(x, gy);
+  c.fillStyle = '#4a3020'; c.fillRect(-30, -40, 60, 40); c.fillStyle = '#3a2418'; c.fillRect(-26, -36, 24, 30); c.fillRect(2, -36, 24, 30);
+  c.fillStyle = '#5a4030'; rr(c, -34, -102, 68, 62, 6); c.fill();
+  c.fillStyle = '#111'; rr(c, -28, -96, 50, 50, 8); c.fill();
+  if (on) {
+    c.save(); rr(c, -26, -94, 46, 46, 7); c.clip();
+    c.fillStyle = '#1a3a7a'; c.fillRect(-26, -94, 46, 46);
+    // Wheel of Fortune: spinning wheel + letter board
+    const cols = ['#e33', '#fc3', '#3c6', '#36f', '#f6c', '#f93', '#9cf', '#fff'];
+    for (let i = 0; i < 8; i++) { c.fillStyle = cols[i]; c.beginPath(); c.moveTo(-3, -60); c.arc(-3, -60, 13, t * 0.05 + i * 0.785, t * 0.05 + (i + 1) * 0.785); c.fill(); }
+    c.fillStyle = '#2a8a4a'; c.fillRect(-24, -92, 42, 12); c.fillStyle = '#fff'; for (let i = 0; i < 6; i++) c.fillRect(-22 + i * 7, -90, 5, 8);
+    c.fillStyle = '#111'; c.font = 'bold 7px sans-serif'; c.textAlign = 'center'; c.fillText('S', -22 + 2.5 + 7 * 2, -84);
+    c.fillStyle = `rgba(255,255,255,${0.05 + 0.05 * Math.sin(t * 0.9)})`; c.fillRect(-26, -94, 46, 46);
+    c.restore();
+  }
+  c.fillStyle = '#c9a060'; c.beginPath(); c.arc(27, -84, 2.5, 0, 7); c.arc(27, -74, 2.5, 0, 7); c.fill();
+  c.strokeStyle = '#888'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-8, -102); c.lineTo(-20, -122); c.moveTo(4, -102); c.lineTo(16, -124); c.stroke();
+  c.restore();
+}
+function drawGrizzHouse() {
+  const c = ctx, ox = -Math.round(camX), edge = ox + G1_INSIDE;
+  if (edge <= 0) return;
+  c.save(); c.beginPath(); c.rect(0, 0, Math.min(VW, edge), VH); c.clip();
+  // wood paneling
+  c.fillStyle = '#8a6440'; c.fillRect(0, 0, VW, VH);
+  for (let x = (ox % 26 + 26) % 26 - 26; x < VW; x += 26) { c.fillStyle = 'rgba(60,35,15,.25)'; c.fillRect(x, 0, 2, VH); c.fillStyle = 'rgba(255,220,170,.05)'; c.fillRect(x + 6, 0, 6, VH); }
+  c.fillStyle = '#5a3a22'; c.fillRect(0, 300, VW, 10); c.fillStyle = '#e9dcc0'; c.fillRect(0, 0, VW, 60); c.fillStyle = '#6a4a2a'; c.fillRect(0, 58, VW, 6);
+  // window, deer head, family photo
+  c.fillStyle = '#f2ead6'; c.fillRect(ox + 330, 120, 110, 90); c.fillStyle = '#9fd0f0'; c.fillRect(ox + 338, 128, 94, 74); c.fillStyle = '#f2ead6'; c.fillRect(ox + 383, 128, 4, 74); c.fillRect(ox + 338, 163, 94, 4);
+  c.fillStyle = '#c94a4a'; c.fillRect(ox + 322, 112, 18, 108); c.fillRect(ox + 430, 112, 18, 108);
+  c.fillStyle = '#6a4a2a'; c.fillRect(ox + 560, 120, 60, 46); c.fillStyle = '#cbb68a'; c.fillRect(ox + 565, 125, 50, 36);
+  for (let i = 0; i < 4; i++) drawPerson(c, ox + 567 + i * 12, 128, LOOKS[['chris', 'adrianne', 'josh', 'tebes'][i]], 1, 0, { scale: 0.62, smile: true });
+  c.fillStyle = '#7a5a3a'; c.beginPath(); c.ellipse(ox + 760, 150, 22, 26, 0, 0, 7); c.fill();
+  c.strokeStyle = '#d8c8a0'; c.lineWidth = 4; c.beginPath(); c.moveTo(ox + 748, 128); c.lineTo(ox + 730, 96); c.lineTo(ox + 722, 104); c.moveTo(ox + 734, 106); c.lineTo(ox + 726, 90); c.moveTo(ox + 772, 128); c.lineTo(ox + 790, 96); c.lineTo(ox + 798, 104); c.moveTo(ox + 786, 106); c.lineTo(ox + 794, 90); c.stroke();
+  c.fillStyle = '#111'; c.fillRect(ox + 752, 146, 3, 3); c.fillRect(ox + 765, 146, 3, 3);
+  // kitchen doorway + fridge
+  c.fillStyle = '#d8d2c0'; c.fillRect(ox + 850, 200, 52, 248); c.fillStyle = '#bbb'; c.fillRect(ox + 852, 300, 48, 2); c.fillRect(ox + 892, 230, 3, 40); c.fillRect(ox + 892, 320, 3, 50);
+  // rug
+  c.fillStyle = '#7a2a2a'; c.beginPath(); c.ellipse(ox + 230, GROUND * T + 2, 140, 10, 0, 0, 7); c.fill();
+  c.restore();
+  // front door at the edge
+  if (edge < VW + 40) { c.fillStyle = '#4a2e18'; c.fillRect(edge - 6, GROUND * T - 120, 12, 120); }
+}
+function drawFarmBG() {
+  const c = ctx, g = c.createLinearGradient(0, 0, 0, VH);
+  g.addColorStop(0, '#7ab8e8'); g.addColorStop(1, '#e8f0d8'); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  c.fillStyle = '#fff6b0'; c.beginPath(); c.arc(800, 90, 40, 0, 7); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 5; i++) { const cx2 = ((i * 260 - camX * 0.1) % (VW + 300) + VW + 300) % (VW + 300) - 150; c.beginPath(); c.ellipse(cx2, 70 + (i % 3) * 30, 50, 16, 0, 0, 7); c.ellipse(cx2 + 30, 62 + (i % 3) * 30, 30, 14, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#9cc46a'; c.beginPath(); c.moveTo(0, VH); for (let x = 0; x <= VW; x += 20) c.lineTo(x, 320 + Math.sin((x + camX * 0.2) * 0.006) * 26); c.lineTo(VW, VH); c.fill();
+  // red barn + silo in the distance
+  const bx = 900 - camX * 0.3;
+  if (bx > -300 && bx < VW + 100) {
+    c.fillStyle = '#a8322a'; c.fillRect(bx, 250, 180, 110); c.beginPath(); c.moveTo(bx - 10, 252); c.lineTo(bx + 90, 196); c.lineTo(bx + 190, 252); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(bx + 65, 290, 50, 70); c.beginPath(); c.moveTo(bx + 65, 290); c.lineTo(bx + 115, 360); c.moveTo(bx + 115, 290); c.lineTo(bx + 65, 360); c.stroke();
+    c.fillStyle = '#9aa0a8'; c.fillRect(bx + 200, 210, 40, 150); c.beginPath(); c.arc(bx + 220, 210, 20, Math.PI, 0); c.fill();
+  }
+  // wooden fence
+  const off = -(camX * 0.7) % 64;
+  c.fillStyle = '#b08a5a';
+  for (let x = off - 64; x < VW + 64; x += 64) { c.fillRect(x, 392, 6, 56); }
+  c.fillRect(0, 402, VW, 5); c.fillRect(0, 424, VW, 5);
+}
+function drawBale(c, px, py) {
+  c.fillStyle = '#d9b44a'; rr(c, px + 1, py + 2, T - 2, T - 2, 4); c.fill();
+  c.strokeStyle = 'rgba(140,100,20,.5)'; c.lineWidth = 1; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(px + 3, py + 6 + i * 5); c.lineTo(px + T - 3, py + 5 + i * 5); c.stroke(); }
+  c.fillStyle = '#8a5a2a'; c.fillRect(px + 9, py + 2, 2, T - 2); c.fillRect(px + 21, py + 2, 2, T - 2);
+}
+
+// Grizzly himself (normal size). o: { sit, yell, carton, red }
+function drawGrizzly(c, x, y, f, t, o = {}) {
+  drawPerson(c, x, y, LOOKS.grizzly, f, t, { walk: o.walk, sit: o.sit, yell: o.yell, red: o.red, armAng: o.carton ? -2.6 : o.armAng, closed: o.closed, atk: o.atk });
+  if (o.carton) {
+    const s = 1, hx = x + 11 + f * 5, hy = y + (o.sit ? 13 : 0) + 2;
+    c.save(); c.translate(hx, hy); c.rotate(f * 2.3); c.fillStyle = '#f4f4f4'; c.fillRect(-4 * s, -6 * s, 8 * s, 12 * s); c.fillStyle = '#7ab35a'; c.fillRect(-4, -2, 8, 4); c.fillStyle = '#ddd'; c.beginPath(); c.moveTo(-4, -6); c.lineTo(0, -10); c.lineTo(4, -6); c.fill(); c.restore();
+  }
+}
+// Hulk Grizzly: grow 0..1 morphs from old man to a massive, veiny monster
+function drawHulkGrizzly(c, b, t) {
+  const g = clamp(b.grow, 0, 1), S = 1 + g * 1.25, f = b.facing;
+  const cx = b.x + b.w / 2, gy = b.y + b.h;
+  if (g < 0.05) { drawGrizzly(c, cx - 11, gy - 44, f, t, { walk: Math.abs(b.vx) > 0.1, yell: b.yelling > 0, carton: b.carton }); return; }
+  c.save(); c.translate(cx, gy); c.scale(f * S, S);
+  const skin = mixCol('#efc6a4', '#e48a7a', g * 0.6), vein = 'rgba(120,30,60,' + (0.3 + g * 0.5) + ')';
+  const flex = b.tellAnim ? Math.sin(t * 0.5) * 2 : 0, breath = Math.sin(t * 0.12) * (1 + (b.tiredAmt || 0) * 2);
+  // legs (torn pants)
+  c.fillStyle = '#4a4a5a'; c.fillRect(-14, -30, 11, 30); c.fillRect(3, -30, 11, 30);
+  c.fillStyle = skin; c.fillRect(-14, -8, 11, 4); c.fillRect(3, -9, 11, 5);
+  c.fillStyle = '#2a2018'; c.fillRect(-16, -3, 14, 3); c.fillRect(2, -3, 14, 3);
+  // back arm
+  c.save(); c.translate(-16, -60); c.rotate(0.25 + (b.armBack || 0)); c.fillStyle = skin; c.beginPath(); c.ellipse(0, 10, 8, 13, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(1, 28, 6.5, 10, 0, 0, 7); c.fill(); c.fillStyle = skin; c.beginPath(); c.arc(1, 40, 6.5, 0, 7); c.fill(); c.restore();
+  // torso: huge V shape with torn flannel scraps
+  c.fillStyle = skin; c.beginPath(); c.moveTo(-24, -68 + breath); c.lineTo(24, -68 + breath); c.lineTo(15, -28); c.lineTo(-15, -28); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(120,60,50,.45)'; c.lineWidth = 1.2;
+  c.beginPath(); c.moveTo(0, -64 + breath); c.lineTo(0, -32); c.moveTo(-18, -54 + breath); c.quadraticCurveTo(-8, -48 + breath, 0, -54 + breath); c.quadraticCurveTo(8, -48 + breath, 18, -54 + breath); c.stroke();
+  for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-8, -44 + i * 5); c.lineTo(8, -44 + i * 5); c.stroke(); }               // abs
+  c.fillStyle = '#bdbdbd'; for (let i = 0; i < 14; i++) c.fillRect(-6 + (i * 37 % 12), -60 + breath + (i * 23 % 10), 1.2, 2);      // gray chest hair
+  c.fillStyle = '#8a3a2a'; c.beginPath(); c.moveTo(-24, -68 + breath); c.lineTo(-17, -68 + breath); c.lineTo(-20, -50); c.lineTo(-24, -56); c.fill();
+  c.beginPath(); c.moveTo(24, -68 + breath); c.lineTo(17, -68 + breath); c.lineTo(21, -46); c.lineTo(25, -54); c.fill();
+  c.fillStyle = '#6a2a1a'; c.fillRect(-15, -32, 30, 5); c.fillStyle = '#4a4a5a'; c.fillRect(-15, -30, 30, 3);
+  c.strokeStyle = vein; c.lineWidth = 1; c.beginPath(); c.moveTo(-14, -62); c.quadraticCurveTo(-10, -58, -13, -52); c.moveTo(12, -60); c.quadraticCurveTo(9, -56, 13, -49); c.stroke();
+  // head (small on huge body)
+  c.save(); c.translate(0, -70 + breath);
+  c.fillStyle = skin; rr(c, -8, -16, 16, 16, 4); c.fill();
+  c.fillStyle = '#c9c9c9'; c.fillRect(-9, -18, 18, 4); c.fillRect(-9, -16, 4, 9);
+  c.fillStyle = '#9a9a9a'; c.fillRect(1, -6, 7, 2);                       // mustache
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(4, -10, 2.4, 0, 7); c.fill(); c.fillStyle = '#c00'; c.beginPath(); c.arc(4.6, -10, 1.1, 0, 7); c.fill();
+  c.strokeStyle = '#222'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, -14); c.lineTo(7, -12); c.stroke();
+  if (b.yelling > 0) { c.fillStyle = '#3a0d0d'; c.beginPath(); c.ellipse(4, -3, 3, 2.6, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(2, -5, 4, 1); }
+  else { c.fillStyle = '#fff'; c.fillRect(1.5, -4, 5, 1.6); c.strokeStyle = '#333'; c.lineWidth = 0.5; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(1.5 + i * 1.3, -4); c.lineTo(1.5 + i * 1.3, -2.4); c.stroke(); } }
+  c.strokeStyle = vein; c.lineWidth = 0.9; c.beginPath(); c.moveTo(-3, -15); c.quadraticCurveTo(-1, -13, -3, -11); c.stroke();
+  if (g > 0.6 && t % 30 < 15) { c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.arc(-9, -12 - (t % 15) * 0.6, 2, 0, 7); c.fill(); }   // steam from ears
+  c.restore();
+  // front arm with bicep bulge and veins
+  c.save(); c.translate(17, -62); c.rotate(b.armFront !== undefined ? b.armFront : -0.3 - flex * 0.05);
+  c.fillStyle = skin; c.beginPath(); c.ellipse(0, 10, 9 + flex * 0.3, 14, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(1, 30, 7, 11, 0, 0, 7); c.fill(); c.beginPath(); c.arc(2, 43, 7, 0, 7); c.fill();
+  c.strokeStyle = vein; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-3, 4); c.quadraticCurveTo(3, 10, -1, 18); c.quadraticCurveTo(3, 24, 0, 34); c.stroke();
+  if (b.holding === 'chop') drawChop(c, 2, 48, 0.9, 0);
+  if (b.holding === 'milk') { c.fillStyle = '#f4f4f4'; c.fillRect(-4, 40, 9, 13); c.fillStyle = '#7ab35a'; c.fillRect(-4, 45, 9, 4); }
+  c.restore();
+  c.restore();
+}
+function drawChop(c, x, y, s = 1, rot = 0) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
+  c.fillStyle = '#f0a8b0'; c.beginPath(); c.ellipse(0, 0, 9, 6.5, 0.2, 0, 7); c.fill();
+  c.fillStyle = '#fbe6e0'; c.beginPath(); c.moveTo(4, -5); c.quadraticCurveTo(11, -2, 9, 4); c.quadraticCurveTo(7, 0, 4, -5); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-5, -2); c.quadraticCurveTo(-1, 1, 3, -1); c.moveTo(-6, 2); c.lineTo(0, 3); c.stroke();
+  c.fillStyle = '#f6f0e4'; rr(c, -12, -1.5, 6, 3, 1.5); c.fill();
+  c.restore();
+}
+function drawKubotaSide(c, x, gy, t = 0) {
+  c.save(); c.translate(x, gy);
+  c.fillStyle = '#e86a10'; rr(c, -40, -34, 80, 20, 4); c.fill(); rr(c, 14, -48, 26, 16, 3); c.fill();
+  c.fillStyle = '#2a2a2a'; c.fillRect(-36, -78, 4, 46); c.fillRect(8, -78, 4, 46); c.fillRect(-36, -80, 48, 4);
+  c.fillStyle = '#555'; c.fillRect(-34, -14, 70, 4);
+  c.fillStyle = '#1a1a1a'; for (const wx of [-24, 26]) { c.beginPath(); c.arc(wx, -10, 11, 0, 7); c.fill(); c.fillStyle = '#aaa'; c.beginPath(); c.arc(wx, -10, 4, 0, 7); c.fill(); c.fillStyle = '#1a1a1a'; }
+  c.fillStyle = '#fff'; c.font = 'bold 8px sans-serif'; c.textAlign = 'center'; c.fillText('KUBOTA', 0, -22);
+  c.fillStyle = '#4a4a4a'; rr(c, -28, -46, 22, 12, 3); c.fill();
+  c.restore();
+}
+
+// ---------- The Cow Pasture (g2): cows, a Kubota ride, and the 200th cow ----------
+function lvPasture() {
+  const L = LB(134, 'pasture', 'Level 2 — The Cow Pasture');
+  ground(L, 0, 30); ground(L, 34, 61); ground(L, 65, 133);
+  L.start = { c: 3 };
+  coins(L, 6, 12, 5); enemy(L, 'cow', 14); plat(L, 18, 11, 3); coins(L, 18, 10, 3); L.g[GROUND - 1][24] = 'B'; enemy(L, 'ladybug', 27); coinArc(L, 30, 11, 5);
+  enemy(L, 'cow', 40); coins(L, 37, 12, 4); L.g[GROUND - 1][47] = 'B'; plat(L, 50, 11, 3); plat(L, 54, 8, 3); pick(L, 'dew', 55, 7); enemy(L, 'cow', 56); coinArc(L, 61, 11, 5);
+  enemy(L, 'raccoon', 70); enemy(L, 'cow', 76); coins(L, 68, 12, 6); pick(L, 'heart', 82, 12); enemy(L, 'special', 72);
+  L.kubota = { c: 90 };
+  // boss field (one screen wide) past the fence
+  L.arena = { c: 103 }; L.boss = { type: 'bigcow', c: 124 };
+  plat(L, 106, 11, 3); plat(L, 113, 9, 3); plat(L, 118, 11, 2);
+  L.exit = { c: 131, locked: true };
+  L.tips = [];
+  return L;
+}
+const DRIVE_LEN = 5600, LANES = 5, LANE_W = 104, ROAD_X = 480 - LANES * LANE_W / 2;
+function startDrive() {
+  const obs = [], dcoins = [];
+  let gap = 2;
+  for (let y = 650; y < DRIVE_LEN - 350; y += randi(170, 240)) {
+    gap = clamp(gap + randi(-1, 1), 0, LANES - 1);
+    const n = y < 1600 ? 1 : y < 3500 ? randi(1, 2) : randi(2, 3);
+    const lanes = [...Array(LANES).keys()].filter(l => l !== gap).sort(() => Math.random() - 0.5).slice(0, n);
+    for (const l of lanes) {
+      const kind = Math.random() < 0.65 ? 'cow' : 'bale';
+      obs.push({ kind, x: ROAD_X + l * LANE_W + LANE_W / 2 + rand(-14, 14), y, w: kind === 'cow' ? 38 : 40, h: kind === 'cow' ? 58 : 40, vx: kind === 'cow' && Math.random() < 0.4 ? rand(-0.5, 0.5) : 0, lane: l, rot: rand(0, 6) });
+    }
+    if (Math.random() < 0.7) dcoins.push({ x: ROAD_X + gap * LANE_W + LANE_W / 2, y: y + 40, taken: false });
+  }
+  drive = { y: 0, speed: 4.4, carX: 480, obs, coins: dcoins, t: 0, crash: 0, done: 0, passed: 0, go: 90 };
+  setCheckpoint('drive'); player.inv = 0;
+  toast('Steer with ← → (or the stick). Don\'t hit any cows!', 220);
+}
+function updateDrive() {
+  const D = drive, p = player;
+  D.t++;
+  if (D.crash > 0) { if (--D.crash === 0) { drive = null; die('You hit one of Grizzly\'s cows. He is NOT going to be happy.'); } return; }
+  if (D.done > 0) { if (++D.done > 50) finishDrive(); return; }
+  if (D.go > 0) { D.go--; return; }
+  const dir = (act('right') ? 1 : 0) - (act('left') ? 1 : 0);
+  D.carX = clamp(D.carX + dir * 5.2, ROAD_X + 20, ROAD_X + LANES * LANE_W - 20); D.steer = dir;
+  D.speed = clamp(D.speed + ((act('jump') ? 0.06 : 0) - (pad.item || act('item') ? 0.08 : 0)), 3.6, 6) ;
+  D.y += D.speed;
+  const car = { x: D.carX - 16, y: 404, w: 32, h: 52 };
+  for (const o of D.obs) {
+    o.x += o.vx; if (Math.abs(o.x - (ROAD_X + o.lane * LANE_W + LANE_W / 2)) > 22) o.vx *= -1;
+    const sy = 430 - (o.y - D.y);
+    if (!o.passed && sy > 470) { o.passed = true; if (o.kind === 'cow') D.passed++; }
+    if (sy < -80 || sy > VH + 80) continue;
+    const box = { x: o.x - o.w / 2 + 5, y: sy - o.h / 2 + 5, w: o.w - 10, h: o.h - 10 };
+    if (overlap(car, box)) { D.crash = 50; shake = 20; SFX.boom(); snd(120, .6, 'sawtooth', .07, -60); burst(D.carX + camX, 420, '#e86a10', 20, 4); D.hit = o; return; }
+  }
+  for (const k of D.coins) { const sy = 430 - (k.y - D.y); if (!k.taken && Math.abs(k.x - D.carX) < 26 && Math.abs(sy - 430) < 34) { k.taken = true; levelCoins++; SFX.coin(); } }
+  if (D.y >= DRIVE_LEN) { D.done = 1; snd(660, .3, 'triangle', .06, 200); }
+}
+function finishDrive() {
+  drive = null;
+  player.x = 106 * T; player.y = GROUND * T - 44 - 0.01; player.vy = 0; player.facing = 1;
+  for (const pet of pets) { pet.x = player.x - 30; pet.y = player.y; }
+  camX = L.w * T - VW;
+  for (let r = 0; r < GROUND; r++) L.g[r][L.arena.c] = 'W';
+  boss.activated = true; setCheckpoint('boss');
+  startBigCowCine(true);
+}
+function startBigCowCine(withLine) {
+  const b = boss;
+  b.x = (L.boss.c) * T; b.y = GROUND * T - b.h - 0.01; b.introY = -420;
+  cine = { t: 0, dur: withLine ? 330 : 230, zoom: 1.6, fx: () => cine.t < (withLine ? 110 : 0) ? player.x + 11 : b.x + b.w / 2, fy: () => cine.t < (withLine ? 110 : 0) ? player.y + 20 : b.y + b.h / 2 + (b.introY || 0),
+    update(t) {
+      const off = withLine ? 110 : 0;
+      if (withLine && t === 10) player.say = { text: 'I counted 199 cows. Seems like I missed one.', t: 200 };
+      if (t === off + 5) { shake = 30; SFX.boom(); }
+      if (t > off && t < off + 50) { b.introY = Math.min(0, -420 + (t - off) * 9); if (t % 8 === 0) shake = 10; }
+      if (t === off + 50) { b.introY = 0; shake = 26; SFX.boom(); burst(b.x + b.w / 2, b.y + b.h, '#9a7a4a', 30, 6); }
+      if (t > off + 60 && t % 24 === 0) { b.huff = 14; snd(90, .3, 'sawtooth', .05, 40); for (let i = 0; i < 4; i++) particles.push({ x: b.x + 6, y: b.y + b.h * 0.52, vx: rand(-3, -1), vy: rand(-1, 0.3), life: 40, max: 50, color: 'smoke', size: rand(6, 12) }); }
+      if (t === off + 80) b.say = { text: '*HUFF* *PUFF* MOOOOOO!!!', t: 120 };
+    }, title: true, end: () => { bossActive = true; b.introY = 0; } };
+}
+// top-down drawing for the drive
+function drawCowTop(c, x, y, rot) {
+  c.save(); c.translate(x, y); c.rotate(Math.sin(rot) * 0.15);
+  c.fillStyle = '#f4f4f0'; rr(c, -15, -22, 30, 46, 12); c.fill();
+  c.fillStyle = '#1e1e1e'; c.beginPath(); c.ellipse(-6, -6, 7, 9, 0.3, 0, 7); c.ellipse(7, 10, 6, 7, -0.4, 0, 7); c.fill();
+  c.fillStyle = '#f4f4f0'; rr(c, -9, 18, 18, 14, 5); c.fill(); c.fillStyle = '#f2b3a8'; rr(c, -7, 26, 14, 8, 4); c.fill();
+  c.fillStyle = '#e8dcc0'; c.fillRect(-14, 20, 5, 3); c.fillRect(9, 20, 5, 3);
+  c.strokeStyle = '#222'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -22); c.lineTo(2, -30); c.stroke();
+  c.restore();
+}
+function drawBaleTop(c, x, y, rot) {
+  c.fillStyle = '#d9b44a'; c.beginPath(); c.arc(x, y, 20, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(140,100,20,.6)'; c.lineWidth = 2; c.beginPath(); for (let a = 0; a < 14; a += 0.3) { const r = a * 1.3; c.lineTo(x + Math.cos(a + rot) * r, y + Math.sin(a + rot) * r); } c.stroke();
+}
+function drawKubotaTop(c, x, y, steer) {
+  c.save(); c.translate(x, y); c.rotate(steer * 0.12);
+  c.fillStyle = '#1a1a1a'; for (const [wx, wy] of [[-17, -16], [17, -16], [-17, 16], [17, 16]]) rr(c, wx - 4, wy - 8, 8, 16, 2), c.fill();
+  c.fillStyle = '#e86a10'; rr(c, -15, -27, 30, 54, 6); c.fill();
+  c.fillStyle = '#c95a0a'; c.fillRect(-13, 10, 26, 15);
+  c.strokeStyle = '#2a2a2a'; c.lineWidth = 3; c.strokeRect(-14, -12, 28, 22);
+  const lk = LOOKS[save.curChar];
+  c.fillStyle = lk.hair || lk.skin; c.beginPath(); c.arc(-5, -1, 5, 0, 7); c.fill();
+  if (lk.hat) { c.fillStyle = '#111'; c.beginPath(); c.arc(-5, -1, 6, 0, 7); c.fill(); }
+  c.fillStyle = '#111'; c.beginPath(); c.arc(3, -9, 3, 0, 7); c.fill();
+  c.fillStyle = '#fffbcc'; c.fillRect(-12, -28, 6, 3); c.fillRect(6, -28, 6, 3);
+  c.restore();
+}
+function renderDrive() {
+  const c = ctx, D = drive;
+  c.save(); if (shake > 0) c.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
+  c.fillStyle = '#6fa83e'; c.fillRect(0, 0, VW, VH);
+  const scroll = D.y % 80;
+  for (let y = -80 + scroll; y < VH; y += 80) { c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(ROAD_X, y, LANES * LANE_W, 40); }
+  c.fillStyle = '#8a6a3a'; c.fillRect(ROAD_X - 18, 0, 18, VH); c.fillRect(ROAD_X + LANES * LANE_W, 0, 18, VH);
+  // fences & trees on the sides
+  for (let y = -60 + (D.y % 60); y < VH; y += 60) { c.fillStyle = '#b08a5a'; c.fillRect(ROAD_X - 34, y, 6, 30); c.fillRect(ROAD_X + LANES * LANE_W + 28, y, 6, 30); }
+  c.fillStyle = '#b08a5a'; c.fillRect(ROAD_X - 36, 0, 3, VH); c.fillRect(ROAD_X + LANES * LANE_W + 33, 0, 3, VH);
+  for (let i = 0; i < 6; i++) { const ty = ((i * 170 + D.y * 1) % (VH + 200)) - 100; for (const tx of [90 + (i % 2) * 50, VW - 110 - (i % 3) * 30]) { c.fillStyle = '#3f7a2e'; c.beginPath(); c.arc(tx, ty, 34, 0, 7); c.fill(); c.fillStyle = '#4f9a3a'; c.beginPath(); c.arc(tx - 8, ty - 8, 20, 0, 7); c.fill(); } }
+  // finish line
+  const fy = 430 - (DRIVE_LEN - D.y);
+  if (fy > -40 && fy < VH) { for (let i = 0; i < LANES * LANE_W / 16; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c.fillRect(ROAD_X + i * 16, fy + j * 16, 16, 16); } }
+  for (const k of D.coins) { if (k.taken) continue; const sy = 430 - (k.y - D.y); if (sy < -20 || sy > VH + 20) continue; c.fillStyle = '#ffd84a'; c.strokeStyle = '#a57a00'; c.lineWidth = 2; c.beginPath(); c.ellipse(k.x, sy, 7 * Math.abs(Math.cos(gT * 0.06)) + 1, 8, 0, 0, 7); c.fill(); c.stroke(); }
+  for (const o of D.obs) { const sy = 430 - (o.y - D.y); if (sy < -60 || sy > VH + 60) continue; if (o.kind === 'cow') drawCowTop(c, o.x, sy, o.rot + gT * 0.03); else drawBaleTop(c, o.x, sy, o.rot); }
+  drawKubotaTop(c, D.carX, 430, D.steer || 0);
+  if (D.crash > 0) { txt(c, 'CRASH!', VW / 2, 200, 48, '#ff5040', 'center', '#000'); }
+  c.restore();
+  // HUD
+  c.fillStyle = 'rgba(20,8,12,.6)'; rr(c, 8, 8, 260, 64, 10); c.fill();
+  for (let i = 0; i < Math.ceil(maxHp()); i++) drawHeart(c, 28 + i * 26, 14, 22, clamp(player.hp - i, 0, 1));
+  txt(c, `🪙 ${save.coins} (+${levelCoins})   🐄 ${D.passed} passed`, 20, 54, 14, '#ffe9a0', 'left');
+  const prog = clamp(D.y / DRIVE_LEN, 0, 1);
+  c.fillStyle = 'rgba(0,0,0,.5)'; rr(c, VW - 40, 60, 18, 380, 8); c.fill(); c.fillStyle = '#e8b931'; rr(c, VW - 38, 62 + 376 * (1 - prog), 14, 376 * prog, 6); c.fill();
+  txt(c, '🏁', VW - 31, 46, 18, '#fff', 'center', null);
+  txt(c, 'Kubota RTV  ·  ←/→ steer  ·  Jump: faster  ·  Item: slower', VW / 2, VH - 16, 12, 'rgba(255,255,255,.8)', 'center', '#000');
+  if (D.go > 0) txt(c, D.go > 30 ? String(Math.ceil((D.go - 30) / 20)) : 'GO!', VW / 2, VH / 2 - 40, 64, '#ffe680', 'center', '#000');
+  if (toasts.length) { const t = toasts[0]; c.globalAlpha = 0.9; c.font = 'bold 15px "Trebuchet MS"'; const tw = c.measureText(t.text).width + 28; c.fillStyle = 'rgba(20,8,12,.78)'; rr(c, VW / 2 - tw / 2, VH - 76, tw, 30, 10); c.fill(); txt(c, t.text, VW / 2, VH - 61, 14, '#fff', 'center', null); c.globalAlpha = 1; }
+  if (D.done > 0) { ctx.fillStyle = `rgba(0,0,0,${D.done / 50})`; ctx.fillRect(0, 0, VW, VH); }
+}
+
+// ---------- Grizzly's opening cutscene ----------
+function grizzlyOpening() {
+  const b = boss, ch = save.curChar, hasJ = pets.find(x => x.kind === 'jorgen');
+  b.phase = 'sit'; b.x = 8 * T; b.facing = -1;
+  const greet = ch === 'josh' ? 'Some FAT BUM ate all my cookies!' : ch === 'chris' ? 'PIG!' : ch === 'spencer' ? 'Who let the teacher in? DOOFY!' : ch === 'grizzly' ? 'Wait... is that ME? DOOFY!' : 'Oh. It\'s you. DOOFY!';
+  let vanna = null;
+  const J = hasJ ? 230 : 0;
+  const steps = [];
+  cine = { t: 0, dur: 560 + J, zoom: 1.55, camSpeed: 0.06, fx: () => cine.focus ? cine.focus() : b.x + 11, fy: () => GROUND * T - 60,
+    update(t) {
+      const C = cine;
+      if (t === 1) { C.focus = () => 7 * T; C.caption = 'Grizzly\'s House'; }
+      if (t === 20) b.say = { text: 'DOOFY!!!!', t: 70 }, b.yelling = 40, SFX.yell();
+      if (t === 100) { b.say = { text: 'GO FOR AN S!!!! DOOFY!!', t: 90 }; b.yelling = 50; SFX.yell(); C.caption = null; }
+      if (t === 190) { C.focus = () => (b.x + player.x) / 2; b.facing = 1; b.say = { text: greet, t: 100 }; b.yelling = 30; }
+      if (hasJ) {
+        if (t === 290) { C.focus = () => 3 * T; hasJ.say = { text: '*BARK BARK BARK BARK*', t: 120 }; hasJ.barkAt = true; }
+        if (t === 330) { vanna = { kind: 'vanna', x: 3 * T, y: GROUND * T - 44, w: 22, vx: 0, t: 0, say: { text: 'AAAAAHHHHH!!!', t: 140 }, update(n) { n.t++; n.x += n.vx; } }; npcs.push(vanna); burst(3 * T, GROUND * T - 80, '#fff8a0', 24, 4); flash = 6; }
+        if (t === 360 && vanna) { vanna.vx = 5; C.focus = () => vanna ? Math.min(vanna.x, 28 * T) : 7 * T; hasJ.chaseX = true; }
+        if (t === 470) { C.focus = () => b.x + 11; b.say = { text: '...Well. She had it comin\'.', t: 80 }; npcs = npcs.filter(n => n !== vanna); vanna = null; pets = pets.filter(x => x.kind !== 'jorgen'); L.jorgenGone = true; }
+      }
+      if (t === 270 + J) { C.focus = () => b.x + 11; b.facing = 1; b.say = { text: 'You want some pork chops?', t: 110 }; }
+      if (t === 330 + J) { C.plate = 1; }
+      if (t === 450 + J) { C.plate = 0; C.focus = () => player.x + 11; player.facing = -1; player.say = { text: pickOne(['Ew... is that RAW?!', 'Is that... pink?! Nope.', 'I think that\'s still alive.']), t: 90 }; }
+      if (t === 515 + J) { player.facing = 1; b.say = { text: 'GET BACK HERE AND HAVE A PORKCHOP!', t: 130 }; b.yelling = 60; SFX.yell(); C.caption = 'RUN!'; C.zoom = 1.25; }
+      if (hasJ) { if (hasJ.chaseX) { hasJ.x += 5.4; hasJ.facing = 1; } else if (hasJ.barkAt) { hasJ.x += (4 * T - hasJ.x) * 0.08; hasJ.facing = -1; if (t % 20 === 0) snd(420, .06, 'square', .04); } }
+      if (b.yelling > 0) b.yelling--;
+    },
+    drawHUD(c) {
+      if (cine.plate) {
+        // close-up: a pink, raw pork chop on a plate
+        c.fillStyle = 'rgba(30,20,15,.85)'; c.fillRect(0, 52, VW, VH - 104);
+        c.fillStyle = '#f2f2f2'; c.beginPath(); c.ellipse(VW / 2, 300, 230, 120, 0, 0, 7); c.fill();
+        c.strokeStyle = '#d0d0d8'; c.lineWidth = 6; c.beginPath(); c.ellipse(VW / 2, 300, 190, 96, 0, 0, 7); c.stroke();
+        c.fillStyle = 'rgba(200,120,130,.35)'; c.beginPath(); c.ellipse(VW / 2 + 10, 312, 150, 66, 0.1, 0, 7); c.fill();
+        drawChop(c, VW / 2, 300, 12, -0.15);
+        const fx = VW / 2 + 120 + Math.sin(gT * 0.4) * 30, fy = 200 + Math.cos(gT * 0.55) * 20;
+        c.fillStyle = '#111'; c.beginPath(); c.arc(fx, fy, 4, 0, 7); c.fill(); c.fillStyle = 'rgba(200,220,255,.7)'; c.beginPath(); c.ellipse(fx - 3, fy - 4, 4, 2, -0.6, 0, 7); c.ellipse(fx + 3, fy - 4, 4, 2, 0.6, 0, 7); c.fill();
+        txt(c, '(it is very, very raw)', VW / 2, 450, 16, '#fbd', 'center', '#000');
+      }
+    },
+    end: () => {
+      b.phase = 'chase'; b.facing = 1; bossActive = true; b.yelling = 0;
+      npcs = []; if (hasJ) { pets = pets.filter(x => x.kind !== 'jorgen'); L.jorgenGone = true; }
+      toast('Grizzly is chasing you! Run to the barn!', 200);
+    } };
+}
+// Hulk transformation, when Grizzly corners you behind the barn
+function startHulk(short) {
+  const b = boss, p = player;
+  for (let r = 0; r < GROUND; r++) L.g[r][L.arena.c] = 'W';
+  if (b.x < (L.arena.c + 1) * T) b.x = (L.arena.c + 2) * T;
+  if (p.x < b.x + 120) p.x = Math.min((L.w - 4) * T, b.x + 260);
+  b.phase = 'transform'; b.vx = 0; b.grow = 0; b.w = 22; b.h = 44; b.y = GROUND * T - 44 - 0.01; b.facing = 1; p.facing = -1;
+  if (!short) setCheckpoint('boss');
+  cine = { t: 0, dur: 330, zoom: 1.8, fx: () => b.x + b.w / 2, fy: () => b.y + b.h * 0.4, camSpeed: 0.1,
+    update(t) {
+      if (t === 5) b.say = { text: 'Cornered ya. Now you\'re gonna watch me drink this.', t: 90 };
+      if (t === 60) { b.carton = true; b.say = { text: '*chugs spoiled milk*', t: 80 }; }
+      if (t > 60 && t < 140 && t % 12 === 0) { snd(150, .1, 'sine', .05, -40); particles.push({ x: b.x + 14, y: b.y + 12, vx: rand(-0.5, 0.5), vy: 1, life: 30, color: '#b8d890', size: 3 }); }
+      if (t === 140) { b.carton = false; b.yelling = 60; b.say = { text: 'DOOFY!!!!!!', t: 80 }; SFX.yell(); shake = 20; }
+      if (t > 150 && t < 290) {
+        // grows in jerky pulses, shirt tears, lightning flashes
+        const u = (t - 150) / 140, pulse = (t % 20 < 10 ? 0.06 : -0.04);
+        b.grow = clamp(u + pulse, 0, 1);
+        if (t % 20 === 0) { shake = 14; snd(70 + u * 40, .25, 'sawtooth', .07, 50); burst(b.x + b.w / 2, b.y + 10, '#8a3a2a', 6, 4); }
+        if (t % 45 === 0) flash = 8;
+      }
+      if (t === 290) { b.grow = 1; b.yelling = 60; b.say = { text: 'RAAAAAGH!! EAT YOUR PORKCHOP!!!', t: 120 }; shake = 30; SFX.boom(); flash = 10; }
+      const g = b.grow; const nw = 22 + 34 * g, nh = 44 + 50 * g;
+      b.x -= (nw - b.w) / 2; b.w = nw; b.h = nh; b.y = GROUND * T - b.h - 0.01;
+      if (b.yelling > 0) b.yelling--;
+    },
+    title: true, end: () => { b.phase = 'hulk'; b.grow = 1; b.state = 'idle'; b.timer = 80; bossActive = true; b.name = 'HULK GRIZZLY'; b.sub = 'Drank spoiled milk. You can\'t really hurt him — wait for him to tire out.'; } };
+  b.name = 'GRIZZLY'; b.sub = 'Chris\'s dad. Wants you to eat a raw pork chop.';
+}
+function grizzlyThrowChops(b, p, n) {
+  for (let i = 0; i < n; i++) {
+    const tx = p.x + 11 + (i - (n - 1) / 2) * 70, dx = tx - (b.x + b.w / 2);
+    projectiles.push({ type: 'chop', owner: 'e', x: b.x + b.w / 2, y: b.y + 20, vx: clamp(dx / 55, -8, 8), vy: -9 - i * 0.5, grav: 0.3, r: 10, life: 220, spin: 0 });
+  }
+}
+function updateGrizzly(b, p, dx, mul) {
+  if (b.phase === 'sit' || b.phase === 'transform' || b.phase === 'done') return;
+  if (b.yelling > 0) b.yelling--;
+  if (b.phase === 'chase') {
+    b.facing = dx > 0 ? 1 : -1;
+    const sp = Math.abs(dx) > 30 ? 2.55 * mul : 0;
+    b.vx = Math.sign(dx) * sp; b.vy = Math.min(12, b.vy + GRAV); moveEnt(b);
+    if (b.onGround && b.hitWall) b.vy = -10;
+    if (b.t % 150 === 0 && Math.abs(dx) < 600) { tell(b, 28); b.chopT = 28; }
+    if (b.chopT > 0 && --b.chopT === 0) { grizzlyThrowChops(b, p, 1); if (!b.say) b.say = { text: pickOne(['HAVE A PORKCHOP!', 'IT\'S GOOD FOR YA!', 'DOOFY!', 'COME BACK HERE!']), t: 70 }; }
+    if (overlap(b, p)) hurtPlayer(1, b.x + b.w / 2);
+    if (p.x > (L.arena.c + 4) * T) startHulk();
+    return;
+  }
+  // HULK: attack pattern with clear warnings; he gets tired as he attacks
+  b.vy = Math.min(12, b.vy + GRAV);
+  const tired = b.tired / 100;
+  b.tiredAmt = tired;
+  b.tired = Math.min(100, b.tired + 0.012);
+  switch (b.state) {
+    case 'idle':
+      b.facing = dx > 0 ? 1 : -1; b.holding = null; b.armFront = undefined;
+      b.vx = Math.abs(dx) > 140 ? Math.sign(dx) * 1.2 * mul : 0;
+      if (--b.timer <= 0) {
+        const pat = ['chops', 'milk', 'stomp', 'chops', 'stomp', 'milk'][b.pat++ % 6];
+        b.state = pat; b.vx = 0;
+        if (pat === 'chops') { b.timer = 45; tell(b, 45); b.holding = 'chop'; b.say = { text: pickOne(['PORKCHOP TIME!', 'EAT IT!', 'HAVE SEVERAL!']), t: 60 }; }
+        if (pat === 'milk') { b.timer = 50; tell(b, 50); b.holding = 'milk'; b.say = { text: 'SPOILED MILK!', t: 60 }; }
+        if (pat === 'stomp') { b.timer = 55; tell(b, 55); b.say = { text: 'DOOOOFY!!', t: 60 }; b.yelling = 55; }
+      }
+      break;
+    case 'chops':
+      b.armFront = -2.4; b.tellAnim = 1;
+      if (--b.timer <= 0) { grizzlyThrowChops(b, p, 3); b.tired += 5; b.state = 'rest'; b.timer = 70; b.holding = null; b.tellAnim = 0; }
+      break;
+    case 'milk':
+      b.armFront = -2.6;
+      if (--b.timer <= 0) {
+        for (const off of [-90, 90]) projectiles.push({ type: 'milk', owner: 'e', x: b.x + b.w / 2, y: b.y + 10, vx: clamp((p.x + 11 + off - b.x - b.w / 2) / 60, -7, 7), vy: -9, grav: 0.3, r: 9, life: 220, spin: 0 });
+        b.tired += 5; b.state = 'rest'; b.timer = 70; b.holding = null;
+      }
+      break;
+    case 'stomp':
+      b.armFront = -2.9; b.armBack = -2.6;
+      if (b.timer === 18) b.vy = -6;
+      if (--b.timer <= 0 && b.onGround) {
+        b.armBack = 0; shake = 22; SFX.boom(); burst(b.x + b.w / 2, b.y + b.h, '#9a8a6a', 22, 5);
+        const fy = b.y + b.h; waves.push({ x: b.x + b.w / 2, y: fy, dir: 1, life: 120 }, { x: b.x + b.w / 2, y: fy, dir: -1, life: 120 });
+        b.tired += 6; b.state = 'rest'; b.timer = 80;
+      }
+      break;
+    case 'rest':
+      b.vx = 0; b.armFront = 0.4; b.armBack = 0;
+      if (b.timer % 35 === 0) floatText(pickOne(['*pant*', '*huff*', 'doofy...']), b.x + b.w / 2, b.y - 10, '#ddd', 12, 40);
+      if (--b.timer <= 0) { b.state = 'idle'; b.timer = Math.round(70 - tired * 25); }
+      break;
+  }
+  moveEnt(b);
+  if (overlap(b, p) && b.state !== 'rest') hurtPlayer(1, b.x + b.w / 2);
+  if (b.tired >= 100) grizzlyGivesUp();
+}
+function grizzlyGivesUp() {
+  const b = boss; b.phase = 'done'; bossActive = false; projectiles = projectiles.filter(q => q.owner === 'p'); waves = []; puddles = [];
+  const jor = L.jorgenGone;
+  cine = { t: 0, dur: jor ? 470 : 300, zoom: 1.7, fx: () => cine.focus ? cine.focus() : b.x + b.w / 2, fy: () => GROUND * T - 50,
+    update(t) {
+      if (t < 120) { const g = clamp(1 - t / 110, 0, 1); b.grow = g; const nw = 22 + 34 * g, nh = 44 + 50 * g; b.x -= (nw - b.w) / 2; b.w = nw; b.h = nh; b.y = GROUND * T - b.h - 0.01; if (t % 15 === 0) smoke(b.x + b.w / 2, b.y + b.h / 2, 2, 60); }
+      if (t === 20) b.say = { text: '*shrinking back to normal size*', t: 90 };
+      if (t === 130) b.say = { text: '*huff* ...*puff*... I\'m too old for this.', t: 110 };
+      if (t === 220) b.say = { text: 'Alright, alright. You win. I\'m comin\' with ya. DOOFY.', t: 120 };
+      if (jor) {
+        if (t === 330) { const j = makePet('jorgen'); j.x = camX + VW + 20; j.y = GROUND * T - 24; j.vx = 0; pets.push(j); cine.focus = () => j.x; j.say = { text: '(Jorgen is back. He\'s carrying something.)', t: 120 }; j.walkIn = true; }
+        if (t > 330 && t < 400) { const j = pets.find(q => q.kind === 'jorgen'); if (j) { j.x -= 4; j.facing = -1; } }
+        if (t === 400) { save.vannaBones = (save.vannaBones || 0) + 1; persist(); toast('Jorgen brought back Vanna White\'s bones! Give them to him on the character screen to make him stronger.', 300); SFX.win(); }
+      }
+    }, end: () => defeatBoss() };
+}
+
+// Giant cow
+function updateBigCow(b, p, dx, mul) {
+  const ph2 = b.hp < b.maxHp / 2;
+  b.facing = -1; b.vx = 0;
+  if (b.huff > 0) b.huff--;
+  // minions at the screen edges step in and out
+  for (const m of b.minions) { m.t++; const u = (Math.sin(m.t * 0.025) + 1) / 2; m.x = m.x0 + m.dir * u * 70; if (overlap({ x: m.x, y: GROUND * T - 30, w: 44, h: 30 }, p)) hurtPlayer(1, m.x + 22); }
+  switch (b.state) {
+    case 'idle':
+      if (b.t % 30 === 0) { b.huff = 12; for (let i = 0; i < 2; i++) particles.push({ x: b.x + 8, y: b.y + b.h * 0.55, vx: rand(-2, -0.5), vy: rand(-0.6, 0), life: 30, max: 40, color: 'smoke', size: rand(5, 9) }); }
+      if (--b.timer <= 0) {
+        const pat = ph2 ? ['breath', 'patties', 'bales', 'patties', 'breath', 'bales'][b.pat++ % 6] : ['breath', 'bales', 'patties'][b.pat++ % 3];
+        b.state = pat;
+        if (pat === 'breath') { b.timer = 55; tell(b, 55); b.say = { text: '*nostrils flare*', t: 55 }; }
+        if (pat === 'patties') { b.timer = 50; tell(b, 50); b.say = { text: '*HUFF* *PUFF*', t: 50 }; b.lookUp = 1; }
+        if (pat === 'bales') { b.timer = 45; tell(b, 45); b.paw = 1; }
+      }
+      break;
+    case 'breath':
+      if (--b.timer <= 0) { b.state = 'breathing'; b.timer = 70; snd(200, .9, 'sawtooth', .05, -120); }
+      break;
+    case 'breathing': {
+      const nx = b.x + 4, hb = { x: nx - 360, y: GROUND * T - 66, w: 360, h: 66 };
+      if (b.timer % 3 === 0) particles.push({ x: nx, y: b.y + b.h * 0.6 + rand(-6, 6), vx: rand(-8, -5), vy: rand(-0.3, 0.5), life: 45, max: 45, color: 'smoke', size: rand(8, 16) });
+      if (overlap(hb, p)) hurtPlayer(1, nx);
+      if (--b.timer <= 0) { b.state = 'idle'; b.timer = ph2 ? 60 : 85; }
+      break;
+    }
+    case 'patties':
+      if (--b.timer <= 0) {
+        b.lookUp = 0; const n = ph2 ? 11 : 8, ax = (L.arena.c + 2) * T, aw = (b.x - 40) - ax;
+        for (let i = 0; i < n; i++) projectiles.push({ type: 'patty', owner: 'e', x: ax + rand(0, aw), y: -60 - i * 70 - rand(0, 40), vx: 0, vy: 2, grav: 0.18, r: 11, life: 400, spin: 0 });
+        projectiles.push({ type: 'patty', owner: 'e', x: p.x + 11, y: -120, vx: 0, vy: 2, grav: 0.18, r: 11, life: 400, spin: 0 });
+        b.state = 'idle'; b.timer = ph2 ? 100 : 130;
+      }
+      break;
+    case 'bales':
+      if (--b.timer <= 0) {
+        b.paw = 0; const n = ph2 ? 2 : 1;
+        for (let i = 0; i < n; i++) projectiles.push({ type: 'bale', owner: 'e', x: b.x - 10 + i * 140, y: GROUND * T - 18, vx: -(3.6 + i * 0.6) * mul, vy: 0, grav: 0, r: 18, life: 500, spin: 0, delay: i * 60 });
+        b.state = 'idle'; b.timer = ph2 ? 70 : 100;
+      }
+      break;
+  }
+  if (overlap(b, p)) hurtPlayer(1, b.x);
+}
+function bigCowDefeated() {
+  const b = boss; b.phase = 'done'; bossActive = false; projectiles = projectiles.filter(q => q.owner === 'p'); b.minions = [];
+  cine = { t: 0, dur: 230, zoom: 1.7, fx: () => b.x + b.w / 2, fy: () => GROUND * T - 60,
+    update(t) {
+      if (t < 60 && t % 6 === 0) { smoke(b.x + b.w / 2, b.y + b.h / 2, 4, 80); shake = 8; }
+      if (t === 60) { b.burger = true; burst(b.x + b.w / 2, b.y + b.h - 20, '#ffd27a', 30, 5); flash = 10; SFX.win(); }
+      if (t === 90) b.say = { text: '*the cow turned into a burger*', t: 100 };
+      if (t === 170) b.say = { text: '*the burger looks at you lovingly*', t: 80 };
+    }, end: () => {
+      b.dead = true; L.exit.locked = false; save.pets.burger = true; persist();
+      const bp = makePet('burger'); bp.x = b.x + b.w / 2; bp.y = GROUND * T - 24; pets.push(bp);
+      toast('NEW PET: Burger! It hops along and heals you now and then. (Pick it on the character screen.)', 300);
+    } };
+}
+function drawBigCow(b) {
+  const c = ctx, s = 2.9, x = b.x - 8, y = b.y + (b.introY || 0);
+  if (b.burger) { drawBurger(c, b.x + b.w / 2 - 9, GROUND * T - 24, 1, gT, { onGround: true }); return; }
+  for (const m of b.minions || []) drawCowSprite(c, m.x, GROUND * T - 30, m.dir, gT, m.t % 160 > 80, false, 1);
+  drawCowSprite(c, x, y - 30 * s + b.h, -1, gT, false, !!b.paw, s);
+  // nose ring + steaming nostrils
+  const nx = x + 23 * s - (19 + 9) * s, ny = y - 30 * s + b.h + 30 * s + (-22 + 4) * s;
+  c.strokeStyle = '#e8b931'; c.lineWidth = 3; c.beginPath(); c.arc(nx, ny + 8, 7, 0.2, Math.PI - 0.2); c.stroke();
+  if (b.huff > 0 || b.state === 'breath') { c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(nx - 10 - (14 - (b.huff || 0)), ny, 6, 0, 7); c.fill(); }
+  if (b.lookUp) txt(c, '⬆', b.x + b.w / 2, b.y - 40, 22, '#fff', 'center', '#000');
+  // falling-patty shadows are drawn with projectiles
+}
+
 const MISSIONS = [
   { id: 'atoka', name: 'Mission 1: Atoka High School', blurb: 'Principal Kerwin Manion has kidnapped Mr. Spencer. Get him out.',
     levels: [{ id: 'a1', name: 'Mr. Swift', build: lvSwift }, { id: 'a2', name: 'Mr. Karafotis', build: lvKara }, { id: 'a3', name: 'Memphis Cassidy', build: lvMemphis }, { id: 'a5', name: 'Mrs. Brooks', build: lvBrooks }, { id: 'a4', name: 'Kerwin Manion', build: lvKerwin }] },
-  { id: 'road', name: 'Mission 2: The Road Home', blurb: 'Backroads, the county line, a canyon of socks — and finally, home.',
+  { id: 'grizzly', name: 'Mission 2: Grizzly\'s House', blurb: 'Maybe Grizzly knows who took the Cross Family house. Bring an appetite. (Don\'t.)',
+    levels: [{ id: 'g1', name: 'Grizzly\'s House', build: lvGrizzly }, { id: 'g2', name: 'The Cow Pasture', build: lvPasture }] },
+  { id: 'road', name: 'Mission 3: The Road Home', blurb: 'Backroads, the county line, a canyon of socks — and finally, home.',
     levels: [{ id: 'r1', name: 'Backroads', build: lvRoad1 }, { id: 'r2', name: 'The County Line', build: lvRoad2 }, { id: 'r3', name: 'Jorgen', build: lvJorgen }, { id: 'r4', name: 'The Cross Household', build: lvHouse }] }
 ];
-function missionUnlocked(mi) { return mi === 0 || save.progress[MISSIONS[mi - 1].id] >= MISSIONS[mi - 1].levels.length; }
+function missionUnlocked(mi) { return mi === 0 || save.progress[MISSIONS[mi - 1].id] >= MISSIONS[mi - 1].levels.length || (save.progress[MISSIONS[mi].id] || 0) > 0; }
 function levelUnlocked(mi, li) { return missionUnlocked(mi) && save.progress[MISSIONS[mi].id] >= li; }
 
 // ====================== GAME STATE ======================
@@ -839,7 +1412,8 @@ const ITEM_INFO = {
 };
 const THROWS = {
   knife: { name: 'Throwing Knife', icon: '🔪', dmg: 2, bossDmg: 1.5, speed: 9 },
-  baseball: { name: 'Baseball', icon: '⚾', dmg: 6, bossDmg: 4, speed: 11 }
+  baseball: { name: 'Baseball', icon: '⚾', dmg: 6, bossDmg: 4, speed: 11 },
+  pchop: { name: 'Pork Chop', icon: '🥩', dmg: 1.6, bossDmg: 1.4, speed: 7 }
 };
 function throwKind() { return CHARS[save.curChar].throwKind || 'knife'; }
 function throwMax() { return CHARS[save.curChar].throwMax || 3; }
@@ -904,7 +1478,7 @@ function difficulty() { return 1 + curMi * 0.3 + curLi * 0.05; }
 function priceOf(p) { return save.curChar === 'spencer' ? Math.round(p * 0.7) : p; }
 
 function tileAt(c, r) { if (c < 0 || c >= L.w) return '#'; if (r < 0 || r >= ROWS) return ' '; return L.g[r][c]; }
-function solid(t) { return t === '#' || t === '=' || t === 'G' || t === 'W'; }
+function solid(t) { return t === '#' || t === '=' || t === 'G' || t === 'W' || t === 'B' || t === 'F'; }
 function collides(e) {
   const c1 = Math.floor(e.x / T), c2 = Math.floor((e.x + e.w - 0.001) / T), r1 = Math.floor(e.y / T), r2 = Math.floor((e.y + e.h - 0.001) / T);
   for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (solid(tileAt(c, r))) return true;
@@ -982,6 +1556,8 @@ function makeBoss(b) {
   if (b.type === 'kara') Object.assign(base, { w: 34, h: 46, hp: isJosh ? 32 : 20, maxHp: isJosh ? 32 : 20, name: 'MR. KARAFOTIS', sub: isJosh ? 'He REALLY does not like you, Josh.' : 'Throws flutes. Yells.', throwT: 80, yellT: 200 });
   if (b.type === 'memphis') Object.assign(base, { w: 22, h: 44, hp: 6, maxHp: 6, name: 'MEMPHIS CASSIDY', sub: 'Walks in circles.', cx: b.c * T });
   if (b.type === 'kerwin') Object.assign(base, { w: 26, h: 46, hp: 30, maxHp: 30, name: 'KERWIN MANION', sub: 'Principal. Holding Mr. Spencer hostage.', throwT: 70, shineT: 260, shine: 0 });
+  if (b.type === 'grizzly') Object.assign(base, { w: 22, h: 44, hp: Infinity, maxHp: Infinity, name: 'GRIZZLY', sub: 'Chris\'s dad. Wants you to eat a raw pork chop.', phase: 'sit', tired: 0, pat: 0, grow: 0, yelling: 0 });
+  if (b.type === 'bigcow') Object.assign(base, { w: 112, h: 86, hp: 40, maxHp: 40, name: 'THE 200TH COW', sub: 'Enormous. Furious. Has a nose ring.', state: 'idle', timer: 90, pat: 0, minions: [{ x0: (L.w * T - VW) + 4, x: 0, dir: 1, t: 0 }, { x0: (b.c - 3) * T, x: 0, dir: -1, t: 120 }] });
   if (b.type === 'brooks') Object.assign(base, { w: 22, h: 44, hp: 22, maxHp: 22, name: 'MRS. BROOKS', sub: 'Shoots laser beams out of her eyes. Extremely sarcastic.', state: 'walk', timer: 90 });
   if (b.type === 'jorgen') Object.assign(base, { w: 30, h: 40, hp: 18, maxHp: 18, name: 'JORGEN', sub: 'A very angry white sock. Only attacks Vanna White and white people.' });
   base.y = GROUND * T - base.h - 0.01;
@@ -1011,6 +1587,30 @@ function startLevel(mi, li) {
   camX = 0;
   L.tips.forEach(t => toast(t, 300));
   if (save.curChar === 'chris' && L.gates.length) toast('Chris can walk right through puzzle gates.', 240);
+  puddles = []; drive = null; ambientT = 200;
+  if (checkpoint && checkpoint.lid !== L.id) checkpoint = null;
+  if (L.id === 'g1') {
+    if (checkpoint && checkpoint.stage === 'boss') {
+      if (pets.some(x => x.kind === 'jorgen')) { pets = pets.filter(x => x.kind !== 'jorgen'); L.jorgenGone = true; }
+      player.x = (L.arena.c + 10) * T; for (const pet of pets) pet.x = player.x - 30;
+      camX = clamp(player.x - VW * 0.42, 0, L.w * T - VW); levelCoins = 0;
+      state = 'play'; showScreen(null); setTouch(true); startHulk(true); return;
+    }
+    grizzlyOpening();
+  }
+  if (L.id === 'g2') {
+    for (let r = 0; r < GROUND; r++) L.g[r][96] = 'F';
+    if (checkpoint && checkpoint.stage === 'drive') { player.x = L.kubota.c * T; L.kubota.used = true; state = 'play'; showScreen(null); setTouch(true); startDrive(); return; }
+    if (checkpoint && checkpoint.stage === 'boss') {
+      L.kubota.used = true; player.x = 106 * T; camX = L.w * T - VW;
+      for (let r = 0; r < GROUND; r++) L.g[r][L.arena.c] = 'W';
+      for (const pet of pets) pet.x = player.x - 30;
+      boss.activated = true; state = 'play'; showScreen(null); setTouch(true); startBigCowCine(false); return;
+    }
+    if (save.curChar === 'grizzly') player.say = { text: 'I gotta go check on my cows. All 200 of \'em.', t: 160 };
+    else { toast('Grizzly: "Go check on my cows! All 200 of \'em! DOOFY!"', 240); player.say = { text: 'Two hundred cows. Sure. Why not.', t: 140 }; }
+    toast('The cows are violent. Jump over them when they charge.', 220);
+  }
   if (boss && boss.type === 'swift') { boss.say = { text: 'Oh hey! Got a sec? So, about the Chromebook carts...', t: 200 }; bossIntroCine(150); }
   state = 'play'; showScreen(null); setTouch(true);
 }
@@ -1021,6 +1621,9 @@ function update() {
   for (const k in buffs) if (buffs[k] > 0) buffs[k]--;
   if (wobble > 0) wobble--; if (blind > 0) blind--; if (shake > 0) shake--; if (flash > 0) flash--; if (bossIntro > 0) bossIntro--;
   if (cine) { updateCine(); return; }
+  if (drive) { updateDrive(); if (toasts.length) { toasts[0].life--; if (toasts[0].life <= 0) toasts.shift(); } return; }
+  ambient();
+  for (const q of puddles) q.life--; puddles = puddles.filter(q => q.life > 0);
   if (pressed('weapon')) { const wl = weaponList(); curWeapon = (curWeapon + 1) % wl.length; floatText(wl[curWeapon], player.x + 11, player.y - 20, '#ffe680'); }
   if (pressed('cycle')) { selItem = (selItem + 1) % ITEM_KEYS.length; floatText(ITEM_INFO[ITEM_KEYS[selItem]].name + ' x' + save.items[ITEM_KEYS[selItem]], player.x + 11, player.y - 20, '#bfe'); }
   if (pressed('item')) useItem();
@@ -1028,8 +1631,14 @@ function update() {
   updateEnemies(); updateBoss(); updatePets(); updateProjectiles(); updateWaves(); updatePickups();
   if (state !== 'play') return;
   updateCrows(); updateParticles(); checkGates(); checkArena(); checkExit();
+  if (L.kubota && !L.kubota.used && overlap(player, { x: L.kubota.c * T - 40, y: GROUND * T - 90, w: 80, h: 90 })) {
+    L.kubota.used = true;
+    cine = { t: 0, dur: 110, zoom: 1.5, fx: () => L.kubota.c * T, fy: () => GROUND * T - 50, caption: 'Grizzly\'s Kubota RTV',
+      update(t) { if (t === 5) player.say = { text: save.curChar === 'grizzly' ? 'Time to count my cows. DOOFY.' : 'Grizzly won\'t mind if I borrow this.', t: 100 }; }, end: startDrive };
+  }
   tickSays();
-  const camT = clamp(player.x + 11 - VW * 0.42, 0, L.w * T - VW);
+  let camT = clamp(player.x + 11 - VW * 0.42, 0, L.w * T - VW);
+  if (L.id === 'g2' && boss && boss.activated) camT = L.w * T - VW; // one-screen boss field
   if (camEase > 0) { camEase--; camX += (camT - camX) * 0.12; } else camX = camT;
 }
 // ---- cutscenes: player can't move, camera zooms on the subject, black bars on screen ----
@@ -1063,7 +1672,7 @@ function updatePlayer() {
   const p = player, C = CHARS[save.curChar];
   if (p.inv > 0) p.inv--; if (p.atkCd > 0) p.atkCd--; if (p.atk > 0) p.atk--; if (p.slow > 0) p.slow--;
   // quotes
-  if (--quoteT <= 0) { quoteT = randi(1500, 3000); if (!p.say) p.say = { text: C.rare && Math.random() < 0.08 ? pickOne(C.rare) : pickOne(C.quotes), t: 150 }; }
+  if (--quoteT <= 0) { quoteT = save.curChar === 'grizzly' ? randi(500, 1000) : randi(1500, 3000); if (!p.say) p.say = { text: C.rare && Math.random() < 0.08 ? pickOne(C.rare) : pickOne(C.quotes), t: 150 }; }
   // spencer regen
   if (save.curChar === 'spencer' && levelTime % 900 === 0 && p.hp < maxHp()) { p.hp = Math.min(maxHp(), p.hp + 0.5); floatText('+½ ♥ kindness', p.x + 11, p.y - 10, '#f9a'); }
   // stuck in Swift conversation
@@ -1079,6 +1688,16 @@ function updatePlayer() {
     return;
   }
   let spd = C.speed * (buffs.cocaine ? 1.5 : 1) * (p.slow > 0 ? 0.5 : 1);
+  if (p.slipCd > 0) p.slipCd--;
+  if (p.slip > 0) { // slipped on spoiled milk: slide with no control
+    p.slip--; p.vx = p.slipV; p.slipV *= 0.95; p.vy = Math.min(12, p.vy + GRAV); moveEnt(p); p.walking = false;
+    if (p.y > ROWS * T + 30) die('You slipped right off the edge.');
+    return;
+  }
+  if (p.onGround && !(p.slipCd > 0)) for (const q of puddles) if (Math.abs(p.x + 11 - q.x) < q.w / 2 && q.life > 20) {
+    p.slip = 42; p.slipV = (p.vx || p.facing * 3) * 1.7; p.slipCd = 100; floatText('SLIP!', p.x + 11, p.y - 16, '#e8f0d8', 16); snd(500, .3, 'sine', .05, -400); hurtPlayer(0.5);
+    return;
+  }
   const dir = (act('right') ? 1 : 0) - (act('left') ? 1 : 0);
   // crow pet: double-tap a direction to dash
   if (p.dashCd > 0) p.dashCd--;
@@ -1122,6 +1741,10 @@ function updatePlayer() {
     else if (w === 'Dew Gun') {
       p.dewShots--; p.atkCd = 28; p.atk = 8; SFX.shoot();
       projectiles.push({ type: 'can', owner: 'p', x: p.x + 11 + p.facing * 14, y: p.y + 18, vx: p.facing * 7.5, vy: -2.5, grav: 0.15, r: 6, life: 120, spin: 0 });
+    } else if (C.attackKind === 'porkchop' && w === C.melee) {
+      p.atkCd = 38; p.atk = 10; SFX.shoot();
+      projectiles.push({ type: 'pchop', owner: 'p', x: p.x + 11 + p.facing * 12, y: p.y + 16, vx: p.facing * 7.2, vy: -3.6, grav: 0.2, r: 9, life: 130, spin: 0, dir: p.facing });
+      if (Math.random() < 0.15 && !p.say) p.say = { text: 'DOOFY!', t: 60 };
     } else if (w === 'Hypno Ray') {
       p.atkCd = 45; p.atk = 8; SFX.zap();
       projectiles.push({ type: 'hypno', owner: 'p', x: p.x + 11 + p.facing * 14, y: p.y + 18, vx: p.facing * 8, vy: 0, grav: 0, r: 8, life: 70 });
@@ -1174,8 +1797,14 @@ function damageBoss(d) {
   const b = boss;
   if (!b || b.dead) return;
   if (b.type === 'swift') { if (!b.say || b.say.t < 30) b.say = { text: pickOne(['Ha! Anyway, as I was saying...', 'Ooh, that reminds me of a story.', 'Speaking of hitting things...']), t: 100 }; return; }
+  if (b.type === 'grizzly') {
+    if (b.phase !== 'hulk') { if (!b.say) b.say = { text: 'HEY! Eat your porkchop!', t: 60 }; return; }
+    b.tired = Math.min(100, b.tired + d * 1.3); b.hurt = 6; if (Math.random() < 0.4) floatText('barely felt it', b.x + b.w / 2, b.y - 10, '#ccc', 12, 40);
+    return;
+  }
+  if (b.type === 'bigcow' && b.phase === 'done') return;
   b.hp -= d; b.hurt = 10; burst(b.x + b.w / 2, b.y + 15, '#fff', 8, 3);
-  if (b.hp <= 0) defeatBoss();
+  if (b.hp <= 0) { if (b.type === 'bigcow') bigCowDefeated(); else defeatBoss(); }
 }
 function defeatBoss() {
   const b = boss; b.dead = true; bossActive = false; L.exit.locked = false;
@@ -1189,6 +1818,7 @@ function defeatBoss() {
     L.cage.open = true;
   }
   if (b.type === 'jorgen') toast('Jorgen respects you now. Equip him as a pet: he attacks enemies and does extra damage to white people (and Vanna White).', 260);
+  if (b.type === 'grizzly') { b.grow = 0; b.w = 22; b.h = 44; b.y = GROUND * T - 44 - 0.01; toast('Grizzly gives up. He\'s coming with you! (Unlocked as a character.)', 260); }
   if (b.type === 'brooks') toast('Mrs. Brooks: "Wow. Congratulations. You beat a teacher." She cartwheels away.', 260);
 }
 
@@ -1374,6 +2004,8 @@ function updateBoss() {
     if (['punch', 'leap', 'slam', 'hover'].includes(b.state) && overlap(b, p)) hurtPlayer(1, b.x + b.w / 2);
   }
   else if (b.type === 'brooks') updateBrooks(b, p, dx, mul);
+  else if (b.type === 'grizzly') updateGrizzly(b, p, dx, mul);
+  else if (b.type === 'bigcow') updateBigCow(b, p, dx, mul);
 }
 function laserEnd(b) {
   const ex = b.x + b.w / 2 + b.facing * 4, ey = b.y + 7, a = b.aim, d = Math.hypot(a.x - ex, a.y - ey) || 1;
@@ -1522,11 +2154,19 @@ function updateProjectiles() {
         if (Math.hypot(pr.x - (p.x + 11), pr.y - (p.y + 22)) < pr.r + 14 && !p.stuck) { p.slow = 120; pr.life = 0; floatText('*listens politely*', p.x + 11, p.y - 16, '#cde', 13); }
         continue;
       }
-      if (Math.hypot(pr.x - (p.x + 11), pr.y - (p.y + 22)) < pr.r + 12) { hurtPlayer(1, pr.x); pr.life = 0; if (pr.type === 'vape') smoke(pr.x, pr.y, 5); continue; }
+      if (pr.type === 'bale' && pr.delay > 0) { pr.delay--; pr.x -= pr.vx; pr.y -= pr.vy; continue; }
+      if (Math.hypot(pr.x - (p.x + 11), pr.y - (p.y + 22)) < pr.r + 12) { hurtPlayer(1, pr.x); pr.life = 0; if (pr.type === 'vape') smoke(pr.x, pr.y, 5); if (pr.type === 'milk') puddles.push({ x: pr.x, w: 80, life: 420 }); continue; }
       for (const a of enemies) if (a.ally && !a.dead && Math.hypot(pr.x - (a.x + a.w / 2), pr.y - (a.y + a.h / 2)) < pr.r + 12) { a.hp -= 1; a.hurt = 10; pr.life = 0; if (a.hp <= 0) a.dead = true; }
-      if (tileHit) { pr.life = 0; if (pr.type === 'vape') { smoke(pr.x, pr.y - 10, 7); } else burst(pr.x, pr.y, '#ddd', 5, 2); }
+      if (tileHit) {
+        pr.life = 0;
+        if (pr.type === 'vape') { smoke(pr.x, pr.y - 10, 7); }
+        else if (pr.type === 'milk') { puddles.push({ x: pr.x, w: 84, life: 420 }); burst(pr.x, pr.y, '#e8f0d8', 12, 3); snd(300, .15, 'sine', .04, -150); }
+        else if (pr.type === 'patty') { burst(pr.x, pr.y, '#6a4a22', 14, 3); snd(110, .12, 'square', .04, -40); }
+        else if (pr.type === 'bale') burst(pr.x, pr.y, '#d9b44a', 16, 3);
+        else burst(pr.x, pr.y, '#ddd', 5, 2);
+      }
     } else {
-      if (pr.type === 'knife' || pr.type === 'baseball') {
+      if (pr.type === 'knife' || pr.type === 'baseball' || pr.type === 'pchop') {
         const TI = THROWS[pr.type], hb = { x: pr.x - pr.r, y: pr.y - pr.r, w: pr.r * 2, h: pr.r * 2 };
         if (tileHit) { pr.life = 0; burst(pr.x, pr.y, pr.type === 'knife' ? '#ccd' : '#fff', 6, 2); continue; }
         if (hitCrows(hb, 1)) { pr.life = 0; continue; }
@@ -1628,6 +2268,7 @@ function openGate(g) {
   burst(g.c * T + 16, (GROUND - 2) * T, '#e8b931', 24, 4); SFX.gate();
 }
 function checkArena() {
+  if (L.id === 'g1' || L.id === 'g2') return;
   if (!L.arena || bossActive || !boss || boss.dead || boss.activated) return;
   if (player.x > (L.arena.c + 2) * T) {
     boss.activated = true; bossIntroCine();
@@ -1702,9 +2343,11 @@ function die(reason) {
   SFX.hurt();
   $('deadBody').innerHTML = `<p>${reason}</p><p>Lost <b>${levelCoins}</b> coin${levelCoins === 1 ? '' : 's'} from this level, plus <b>${penalty}</b> from your wallet.</p>` +
     (save.curChar === 'chris' ? '<p><i>"What a poop!"</i></p>' : save.curChar === 'adrianne' ? '<p><i>"What the crap, man!"</i></p>' : '');
+  $('retryBtn').textContent = checkpoint && checkpoint.lid === L.id ? '↻ Retry from checkpoint' : '↻ Retry level';
   setTimeout(() => showScreen('dead'), 350);
 }
 function completeLevel() {
+  checkpoint = null;
   state = 'done'; setTouch(false); SFX.win();
   save.coins += levelCoins;
   const lines = [`<p>Coins collected: <b>${levelCoins}</b></p>`];
@@ -1718,7 +2361,11 @@ function completeLevel() {
   if (save.progress[key] < curLi + 1) save.progress[key] = curLi + 1;
   if (L.id === 'a4' && !save.unlocked.spencer) { save.unlocked.spencer = true; lines.push('<p class="toastline">🎉 NEW CHARACTER UNLOCKED: Mr. Spencer!</p>'); }
   if (L.id === 'a4' && !save.spencerKnife) { save.spencerKnife = true; lines.push('<p class="toastline">🔪 Mr. Spencer gave you an extra throwing knife! Every character gets +1 knife per level.</p>'); }
-  if (L.id === 'a4') lines.push('<p>Mission 1 complete! Mission 2: The Road Home is open.</p>');
+  if (L.id === 'a4') lines.push(`<p><i>${CHARS[save.curChar].name}: "We should make our way to Grizzly's House. Maybe Grizzly knows who took the Cross Family house."</i></p><p>Mission 1 complete! Mission 2: Grizzly's House is open.</p>`);
+  if (L.id === 'g1' && !save.unlocked.grizzly) { save.unlocked.grizzly = true; lines.push('<p class="toastline">🎉 NEW CHARACTER UNLOCKED: Grizzly! ("DOOFY!")</p>'); }
+  if (L.id === 'g1' && L.jorgenGone) lines.push('<p class="toastline">🦴 Jorgen brought back Vanna White\'s bones. Give them to him on the character screen.</p>');
+  if (L.id === 'g1') lines.push('<p>Grizzly isn\'t done with you yet. He wants someone to check on his cows.</p>');
+  if (L.id === 'g2') lines.push('<p class="toastline">🍔 NEW PET: Burger (heals you now and then)</p><p>Mission 2 complete! Mission 3: The Road Home is open.</p>');
   if (svenFound) lines.push('<p class="toastline">🧦 NEW PET: Sven the sock (pick him on the character screen)</p>');
   if (L.id === 'r3' && !save.pets.jorgen) { save.pets.jorgen = true; lines.push('<p class="toastline">👊 NEW PET UNLOCKED: Jorgen!</p>'); }
   if (L.id === 'r4') { save.beatGame = true; persist(); showWin(); return; }
@@ -1748,15 +2395,25 @@ function mkBtn(label, fn, cls) { const b = document.createElement('button'); b.t
 // ====================== RENDER ======================
 function render() {
   if (!L) { ctx.fillStyle = '#170a0f'; ctx.fillRect(0, 0, VW, VH); return; }
+  if (drive) { renderDrive(); return; }
   ctx.save();
   if (shake > 0) ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
-  if (cine && cine.zoom) { const z = cineZoom(), fx = clamp(cine.fx() - camX, 40, VW - 40), fy = clamp(cine.fy ? cine.fy() : VH / 2, 40, VH - 40); ctx.translate(fx, fy); ctx.scale(z, z); ctx.translate(-fx, -fy); }
+  if (cine && cine.zoom) {
+    // zoom toward the subject and slide it toward the middle, without ever showing past the scene's edges
+    const z = cineZoom(), fx = clamp(cine.fx() - camX, 0, VW), fy = clamp(cine.fy ? cine.fy() : VH / 2, 0, VH), k = clamp((z - 1) / Math.max(0.01, cine.zoom - 1), 0, 1);
+    const dx = clamp((VW / 2 - fx) * k, VW - fx - (VW - fx) * z, fx * (z - 1)), dy = clamp((VH * 0.56 - fy) * k, VH - fy - (VH - fy) * z, fy * (z - 1));
+    ctx.translate(fx + dx, fy + dy); ctx.scale(z, z); ctx.translate(-fx, -fy);
+  }
   if (wobble > 0) { ctx.translate(VW / 2, VH / 2); ctx.rotate(Math.sin(gT * 0.05) * 0.03 * Math.min(1, wobble / 60)); ctx.translate(-VW / 2, -VH / 2); }
   drawBG();
   if (L.id === 'a1') drawOutdoorIntro();
+  if (L.id === 'g1') drawGrizzHouse();
   if (L.id === 'r1' && camX < 900) { ctx.save(); drawSchoolSign(ctx, -Math.round(camX) - 150, GROUND * T); drawSchoolFront(ctx, -Math.round(camX) + 70 - 480 + 380, GROUND * T); ctx.restore(); }
   ctx.save(); ctx.translate(-Math.round(camX), 0);
   drawTiles();
+  if (L.id === 'g1') { drawTV(ctx, 3 * T, GROUND * T, gT, true); drawRecliner(ctx, 8 * T + 11, GROUND * T, -1); }
+  if (L.kubota && !L.kubota.used) { drawKubotaSide(ctx, L.kubota.c * T, GROUND * T, gT); if (gT % 80 < 50) txt(ctx, '⬇ Kubota RTV', L.kubota.c * T, GROUND * T - 100, 13, '#ffe680'); }
+  for (const q of puddles) { ctx.fillStyle = `rgba(232,240,215,${Math.min(0.85, q.life / 60)})`; ctx.beginPath(); ctx.ellipse(q.x, GROUND * T - 2, q.w / 2, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(160,200,110,.5)'; ctx.beginPath(); ctx.ellipse(q.x - 10, GROUND * T - 3, 10, 2.5, 0, 0, 7); ctx.fill(); }
   drawExit();
   if (L.cage) drawCage();
   for (const q of particles) if (q.color === 'step') { ctx.fillStyle = `rgba(80,60,60,${q.life / 200 * 0.5})`; ctx.fillRect(q.x - 3, q.y, 6, 2); }
@@ -1772,6 +2429,7 @@ function render() {
   for (const e of enemies) if (!e.dead) drawEnemy(e);
   if (boss) drawBoss();
   for (const pet of pets) drawPet(pet);
+  for (const n of npcs) if (n.kind === 'vanna') drawPerson(ctx, n.x, n.y, VANNA_LOOK, n.vx >= 0 ? 1 : -1, gT, { walk: n.vx !== 0, yell: true });
   drawPlayer();
   // projectiles
   for (const pr of projectiles) drawProjectile(pr);
@@ -1871,6 +2529,7 @@ function drawBG() {
         c.fillStyle = '#7a1f2b'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText('DIPLOMA', x + 70, 140); c.fillText('(probably)', x + 70, 152);
       }
     }
+  } else if (th === 'farm' || th === 'pasture') { drawFarmBG();
   } else if (th === 'drawer') {
     const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#6b4424'); g.addColorStop(1, '#3d2412'); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
     c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 2;
@@ -1986,7 +2645,8 @@ function drawTiles() {
     const px = x * T, py = r * T;
     if (t === '#') {
       const top = !solid(tileAt(x, r - 1)) && tileAt(x, r - 1) !== '^';
-      if (L.id === 'a1' && px < A1_OUTDOOR_END) { c.fillStyle = '#8a5a2f'; c.fillRect(px, py, T, T); if (top) { c.fillStyle = '#5aa040'; c.fillRect(px, py, T, 9); c.fillStyle = '#cfc8ba'; if (x >= 8 && x <= 18) c.fillRect(px, py, T, 6); } }
+      if (L.id === 'g1' && px < G1_INSIDE) { c.fillStyle = '#6a4a2e'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(px, py, 1, T); if (top) { c.fillStyle = '#9a7a52'; c.fillRect(px, py, T, 6); c.fillStyle = '#7a5a3a'; c.fillRect(px + (x % 2) * 16, py, 1, 6); } }
+      else if (L.id === 'a1' && px < A1_OUTDOOR_END) { c.fillStyle = '#8a5a2f'; c.fillRect(px, py, T, T); if (top) { c.fillStyle = '#5aa040'; c.fillRect(px, py, T, 9); c.fillStyle = '#cfc8ba'; if (x >= 8 && x <= 18) c.fillRect(px, py, T, 6); } }
       else if (th === 'hall' || th === 'band') stoneTile(c, px, py, x, r, top);
       else if (th === 'cafe') { c.fillStyle = '#b8ad98'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(px, py, T, T / 2); c.fillStyle = 'rgba(90,80,60,.25)'; c.fillRect(px, py, T, 1); c.fillRect(px, py, 1, T); if (top) { c.fillStyle = '#cfc5b0'; c.fillRect(px, py, T, 4); } }
       else if (school) { c.fillStyle = th === 'office' ? '#5a3f2a' : '#8b8f99'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(px, py, 1, T); c.fillRect(px, py, T, 1); if (top) { c.fillStyle = th === 'office' ? '#7a1f2b' : '#e8b931'; c.fillRect(px, py, T, 5); } if (((x + r) % 2) === 0) { c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(px, py, T, T); } }
@@ -1995,6 +2655,8 @@ function drawTiles() {
     } else if (t === '=') {
       if (school) { c.fillStyle = '#9b6b3d'; rr(c, px, py, T, 12, 3); c.fill(); c.fillStyle = '#e8b931'; c.fillRect(px, py + 10, T, 2); }
       else { c.fillStyle = th === 'drawer' ? '#c9935a' : '#a0723f'; rr(c, px, py, T, 12, 3); c.fill(); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(px + 2, py + 5, T - 4, 1); }
+    } else if (t === 'B') { drawBale(c, px, py);
+    } else if (t === 'F') { c.fillStyle = '#9a7246'; c.fillRect(px + 4, py, 24, T); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(px + 4, py, 2, T); c.fillRect(px + 15, py, 2, T); if (r % 3 === 0) { c.fillStyle = '#7a5a36'; c.fillRect(px, py + 10, T, 5); }
     } else if (t === 'W') {
       c.fillStyle = '#4a2028'; c.fillRect(px, py, T, T); c.fillStyle = '#5e2a33'; c.fillRect(px + 2, py + 2, 13, 12); c.fillRect(px + 17, py + 2, 13, 12); c.fillRect(px + 9, py + 17, 14, 12);
     } else if (t === '^') {
@@ -2116,7 +2778,7 @@ function drawExit() {
   } else {
     c.fillStyle = '#777'; c.fillRect(px + 14, py - 10, 4, 2 * T + 10);
     c.fillStyle = '#2a6e3a'; rr(c, px - 22, py - 40, 76, 32, 4); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, px - 19, py - 37, 70, 26, 3); c.stroke();
-    txt(c, 'HOME →', px + 16, py - 24, 13, '#fff', 'center', null);
+    txt(c, L.theme === 'pasture' || L.theme === 'farm' ? 'EXIT →' : 'HOME →', px + 16, py - 24, 13, '#fff', 'center', null);
   }
   if (e.locked) { c.strokeStyle = '#bbb'; c.lineWidth = 4; c.beginPath(); c.moveTo(px - 4, py); c.lineTo(px + T + 4, py + 2 * T); c.moveTo(px + T + 4, py); c.lineTo(px - 4, py + 2 * T); c.stroke(); c.fillStyle = '#e8b931'; rr(c, px + 8, py + 24, 16, 14, 3); c.fill(); }
 }
@@ -2280,6 +2942,7 @@ function drawEnemy(e) {
 }
 function drawBoss() {
   const b = boss, c = ctx;
+  if (b.dead && b.type === 'grizzly') { drawGrizzly(c, b.x, b.y, b.facing, gT, { closed: gT % 120 < 10 }); txt(c, '*pant pant*', b.x + 11, b.y - 12, 11, '#fff'); return; }
   if (b.dead && b.type !== 'kerwin' && b.type !== 'jorgen') return;
   if (b.dead) {
     if (b.type === 'kerwin') { c.save(); c.globalAlpha = 0.85; drawPerson(c, b.x, b.y + 30, LOOKS.kerwin, b.facing, 0, {}); c.restore(); txt(c, 'zzz', b.x + 14, b.y + 20, 14, '#fff'); }
@@ -2292,6 +2955,12 @@ function drawBoss() {
   if (b.tell > 0) { const pulse = 1 + 0.25 * Math.sin(gT * 0.6); txt(c, '!', b.x + b.w / 2, b.y - 34 - (b.sayY || 0) * 0, 30 * pulse, '#ff3b2f', 'center', '#fff'); }
 }
 function drawBossBody(b, c, intro) {
+  if (b.type === 'grizzly') {
+    if (b.phase === 'sit') drawGrizzly(c, 8 * T, GROUND * T - 44, b.facing, gT, { sit: true, yell: b.yelling > 0 });
+    else drawHulkGrizzly(c, b, gT);
+    return;
+  }
+  if (b.type === 'bigcow') { drawBigCow(b); return; }
   if (b.type === 'brooks') {
     const laserGlow = b.state === 'charge' ? 0.4 + 0.6 * (1 - b.timer / 62) : b.state === 'laser' ? 1 : intro ? Math.min(1, intro * 1.6) : 0;
     if (b.state === 'charge' && b.aim) { const L2 = laserEnd(b); c.strokeStyle = `rgba(255,60,60,${0.25 + 0.25 * Math.sin(gT * 0.8)})`; c.lineWidth = 1.5; c.setLineDash([8, 8]); c.beginPath(); c.moveTo(L2.ex, L2.ey); c.lineTo(L2.x2, L2.y2); c.stroke(); c.setLineDash([]); }
@@ -2368,6 +3037,15 @@ function drawProjectile(pr) {
   else if (pr.type === 'can') { c.rotate(pr.spin); c.fillStyle = '#2f9a2f'; rr(c, -5, -8, 10, 16, 2); c.fill(); c.fillStyle = '#d33'; c.fillRect(-5, -2, 10, 4); }
   else if (pr.type === 'knife') { c.rotate(pr.spin * 1.6); c.fillStyle = '#d9dde6'; c.beginPath(); c.moveTo(-2, -2); c.lineTo(11, 0); c.lineTo(-2, 2); c.fill(); c.fillStyle = '#5a3a22'; c.fillRect(-9, -2, 7, 4); c.fillStyle = '#999'; c.fillRect(-3, -3.5, 2, 7); }
   else if (pr.type === 'baseball') { c.rotate(pr.spin); c.fillStyle = '#fafafa'; c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fill(); c.strokeStyle = '#999'; c.lineWidth = 1; c.stroke(); c.strokeStyle = '#d33'; c.lineWidth = 1.2; c.beginPath(); c.arc(-7, 0, 5, -0.9, 0.9); c.stroke(); c.beginPath(); c.arc(7, 0, 5, Math.PI - 0.9, Math.PI + 0.9); c.stroke(); }
+  else if (pr.type === 'chop' || pr.type === 'pchop') drawChop(c, 0, 0, 1.1, pr.spin);
+  else if (pr.type === 'milk') { c.rotate(pr.spin); c.fillStyle = '#f4f4f4'; c.fillRect(-5, -8, 10, 15); c.fillStyle = '#7ab35a'; c.fillRect(-5, -3, 10, 4); c.fillStyle = '#ddd'; c.beginPath(); c.moveTo(-5, -8); c.lineTo(0, -12); c.lineTo(5, -8); c.fill(); if (gT % 3 === 0) particles.push({ x: pr.x, y: pr.y, vx: 0, vy: 0.5, life: 20, color: '#c8e0a0', size: 3 }); }
+  else if (pr.type === 'patty') {
+    c.restore(); const sh = clamp(1 - (GROUND * T - pr.y) / 600, 0.15, 1);
+    c.fillStyle = `rgba(0,0,0,${0.15 + sh * 0.35})`; c.beginPath(); c.ellipse(pr.x, GROUND * T - 2, 14 * sh + 4, 4, 0, 0, 7); c.fill();
+    c.save(); c.translate(pr.x, pr.y); c.fillStyle = '#6a4a22'; c.beginPath(); c.ellipse(0, 0, 12, 8, 0, 0, 7); c.fill(); c.fillStyle = '#7d5a2c'; c.beginPath(); c.ellipse(-1, -2, 8, 5, 0, 0, 7); c.fill(); c.fillStyle = '#5a3a18'; c.beginPath(); c.ellipse(0, -4, 4, 2.5, 0, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(120,140,60,.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-6, -10 - gT % 6); c.lineTo(-4, -16 - gT % 6); c.moveTo(5, -10 - (gT + 3) % 6); c.lineTo(3, -16 - (gT + 3) % 6); c.stroke();
+  }
+  else if (pr.type === 'bale') { if (pr.delay > 0) { c.restore(); return; } c.rotate(pr.x * 0.06); c.fillStyle = '#d9b44a'; c.beginPath(); c.arc(0, 0, 18, 0, 7); c.fill(); c.strokeStyle = 'rgba(140,100,20,.7)'; c.lineWidth = 2; c.beginPath(); for (let a = 0; a < 12; a += 0.4) c.lineTo(Math.cos(a) * a * 1.4, Math.sin(a) * a * 1.4); c.stroke(); }
   else if (pr.type === 'hypno') { for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(200,100,255,${1 - i * 0.3})`; c.lineWidth = 3; c.beginPath(); c.arc(-pr.vx * i * 1.5, 0, 6 + i * 3 + Math.sin(gT * 0.5) * 2, 0, 7); c.stroke(); } }
   c.restore();
 }
@@ -2413,7 +3091,14 @@ function drawHUD() {
   if (boss && bossActive && !boss.dead) {
     const bw = 360, bxx = VW / 2 - bw / 2, byy = 84;
     c.fillStyle = 'rgba(0,0,0,.6)'; rr(c, bxx - 6, byy - 20, bw + 12, 36, 8); c.fill();
-    if (boss.type === 'swift') {
+    if (boss.type === 'grizzly' && boss.phase === 'chase') {
+      const d = Math.abs(player.x - boss.x), prox = clamp(1 - d / 700, 0, 1);
+      txt(c, 'GRIZZLY WANTS YOU TO EAT A PORKCHOP', VW / 2, byy - 9, 12, '#f2a8b0');
+      c.fillStyle = '#333'; c.fillRect(bxx, byy, bw, 9); c.fillStyle = prox > 0.7 ? '#f44' : '#f2a8b0'; c.fillRect(bxx, byy, bw * prox, 9);
+    } else if (boss.type === 'grizzly') {
+      txt(c, 'HULK GRIZZLY — TIREDNESS', VW / 2, byy - 9, 12, '#9cd0ff');
+      c.fillStyle = '#333'; c.fillRect(bxx, byy, bw, 9); c.fillStyle = '#5ab0ff'; c.fillRect(bxx, byy, bw * clamp(boss.tired / 100, 0, 1), 9);
+    } else if (boss.type === 'swift') {
       const d = Math.abs(player.x - boss.x), prox = clamp(1 - d / 700, 0, 1);
       txt(c, 'MR. SWIFT IS GAINING ON YOU', VW / 2, byy - 9, 12, '#9cc3e6');
       c.fillStyle = '#333'; c.fillRect(bxx, byy, bw, 9); c.fillStyle = prox > 0.7 ? '#f44' : '#9cc3e6'; c.fillRect(bxx, byy, bw * prox, 9);
@@ -2454,13 +3139,13 @@ const PET_INFO = {
   burger: { icon: '🍔', name: 'Burger', hint: 'Defeat the 200th cow', desc: 'hops along and heals you now and then (not Mr. Spencer, who already heals).' },
   crow: { icon: '🐦‍⬛', name: 'Crow', hint: '', desc: 'double-tap left or right (keys, D-pad or stick) to dash.' }
 };
-const ORDER = ['chris', 'adrianne', 'josh', 'tebes', 'spencer', 'lock1', 'lock2'];
+const ORDER = ['chris', 'adrianne', 'josh', 'tebes', 'spencer', 'grizzly', 'lock2'];
 let menuSel = save.curChar;
 function renderMenu() {
   state = 'menu'; setTouch(false);
   const grid = $('charGrid'); grid.innerHTML = ''; menuCards = [];
   for (const k of ORDER) {
-    const locked = k.startsWith('lock') || (k === 'spencer' && !save.unlocked.spencer);
+    const locked = k.startsWith('lock') || ((k === 'spencer' || k === 'grizzly') && !save.unlocked[k]);
     const card = document.createElement('div'); card.className = 'card' + (locked ? ' locked' : '') + (menuSel === k ? ' sel' : '');
     if (locked) card.innerHTML = '<div class="q">?</div><div class="nm">???</div>';
     else { const cvs = document.createElement('canvas'); cvs.width = 96; cvs.height = 120; drawCardCanvas(cvs, k, uiT); menuCards.push({ cvs, key: k }); card.appendChild(cvs); const n = document.createElement('div'); n.className = 'nm'; n.textContent = CHARS[k].name; card.appendChild(n); }
@@ -2469,8 +3154,8 @@ function renderMenu() {
   }
   const info = $('charInfo');
   if (!menuSel) { info.innerHTML = '<div class="desc">Click a character to see what they can do.</div>'; $('playBtn').disabled = true; }
-  else if (menuSel.startsWith('lock') || (menuSel === 'spencer' && !save.unlocked.spencer)) {
-    info.innerHTML = `<div class="desc"><h3>🔒 Locked</h3>${menuSel === 'spencer' ? 'Beat the <b>Atoka High School</b> mission to unlock this character.' : 'A mystery character. Coming in a future update...'}</div>`;
+  else if (menuSel.startsWith('lock') || ((menuSel === 'spencer' || menuSel === 'grizzly') && !save.unlocked[menuSel])) {
+    info.innerHTML = `<div class="desc"><h3>🔒 Locked</h3>${menuSel === 'spencer' ? 'Beat the <b>Atoka High School</b> mission to unlock this character.' : menuSel === 'grizzly' ? 'Beat the boss at <b>Grizzly\'s House</b> to unlock this character.' : 'A mystery character. Coming in a future update...'}</div>`;
     $('playBtn').disabled = true;
   } else {
     const C = CHARS[menuSel];
@@ -2566,10 +3251,10 @@ function renderShop() {
 $('shopBack').onclick = () => { if (shopReturn === 'results') showScreen('results'), state = 'done'; else openMap(); };
 
 $('retryBtn').onclick = () => startLevel(curMi, curLi);
-$('deadMap').onclick = openMap;
+$('deadMap').onclick = () => { checkpoint = null; openMap(); };
 $('resumeBtn').onclick = () => { state = 'play'; showScreen(null); setTouch(true); };
-$('restartBtn').onclick = () => startLevel(curMi, curLi);
-$('quitBtn').onclick = openMap;
+$('restartBtn').onclick = () => { checkpoint = null; startLevel(curMi, curLi); };
+$('quitBtn').onclick = () => { checkpoint = null; openMap(); };
 $('winMap').onclick = openMap;
 $('winMenu').onclick = () => { menuSel = save.curChar; renderMenu(); };
 // ---- save codes (backup / move to another device) ----
