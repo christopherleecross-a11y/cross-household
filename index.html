@@ -87,13 +87,15 @@
     <details><summary>How to play</summary>
       <div class="help">
         <b>Goal:</b> get through each mission and make it to the Cross household. Grab coins as you go. If you die, the level restarts, you lose the coins you picked up in that level, and you drop 10% of your wallet.<br>
-        <b>Keyboard:</b> <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move · <kbd>Space</kbd>/<kbd>W</kbd>/<kbd>↑</kbd> jump · <kbd>J</kbd>/<kbd>X</kbd> attack · <kbd>Tab</kbd>/<kbd>L</kbd> switch weapon · <kbd>Q</kbd> pick item · <kbd>K</kbd>/<kbd>C</kbd> use item · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>F</kbd> full screen<br>
+        <b>Keyboard:</b> <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move · <kbd>Space</kbd>/<kbd>W</kbd>/<kbd>↑</kbd> jump · <kbd>J</kbd>/<kbd>X</kbd> attack · <kbd>Tab</kbd>/<kbd>L</kbd> switch weapon · <kbd>Q</kbd> pick item · <kbd>K</kbd>/<kbd>C</kbd> use item · <kbd>U</kbd>/<kbd>V</kbd> throw · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>F</kbd> full screen<br>
         <b>Xbox controller:</b> stick/D-pad move · <b>A</b> jump · <b>X</b> attack · <b>Y</b> switch weapon · <b>B</b> use item · <b>LB/RB</b> pick item · <b>Menu</b> pause. On puzzle gates, A/B/X/Y pick answers 1–4.<br>
         <b>Puzzle gates</b> (locked doors with a <b>?</b>) ask a math question. A wrong answer costs a heart. Chris just walks through them.<br>
         <b>Teagan's Shop</b> opens from the map and after each level.
       </div>
     </details>
     <div class="row"><button class="small" id="muteBtn">🔊 Sound on</button><button class="small fsBtn" id="fsBtn">⛶ Full screen</button><button class="small" id="resetBtn">Reset save</button></div>
+    <div class="row"><button class="small" id="exportBtn">💾 Copy save code</button><button class="small" id="importBtn">📥 Load save code</button></div>
+    <div class="sub" id="saveNote" style="font-size:13px;margin:4px 0 0;min-height:1em"></div>
   </div>
 </div>
 
@@ -130,7 +132,7 @@
 <div class="screen" id="dead"><div class="panel center" style="max-width:520px"><h2>You died.</h2><div id="deadBody"></div><div class="row" style="margin-top:12px"><button class="gold" id="retryBtn">↻ Retry level</button><button id="deadMap">Map</button></div></div></div>
 
 <!-- PAUSE -->
-<div class="screen" id="pause"><div class="panel center" style="max-width:520px"><h2>Paused</h2><div class="row"><button class="gold" id="resumeBtn">Resume</button><button id="restartBtn">Restart level</button><button id="quitBtn">Quit to map</button><button class="fsBtn" id="fsBtn2">⛶ Full screen</button></div><div class="help" style="margin-top:12px;text-align:left">Move: arrows/WASD · Jump: Space · Attack: J/X · Weapon: Tab/L · Item: Q pick, K/C use · Mute: M · Full screen: F<br>Controller: A jump · X attack · Y weapon · B item · LB/RB pick item</div></div></div>
+<div class="screen" id="pause"><div class="panel center" style="max-width:520px"><h2>Paused</h2><div class="row"><button class="gold" id="resumeBtn">Resume</button><button id="restartBtn">Restart level</button><button id="quitBtn">Quit to map</button><button class="fsBtn" id="fsBtn2">⛶ Full screen</button></div><div class="help" style="margin-top:12px;text-align:left">Move: arrows/WASD · Jump: Space · Attack: J/X · Weapon: Tab/L · Item: Q pick, K/C use · Throw: U/V · Mute: M · Full screen: F<br>Controller: A jump · X attack · Y weapon · B item · LB/RB pick item · RT/LT throw</div></div></div>
 
 <!-- PUZZLE -->
 <div class="screen" id="puzzle"><div class="panel" style="max-width:560px"><h2>🔒 Puzzle Gate</h2><p class="sub">Answer to unlock. Wrong answers hurt.</p><div class="puz" id="puzQ">?</div><div class="choices" id="puzChoices"></div><div class="row" style="margin-top:10px"><button class="small" id="puzBack">Back away</button></div></div></div>
@@ -146,6 +148,7 @@
   <div class="tb" data-act="item" style="right:18px;bottom:116px">USE<br>ITEM</div>
   <div class="tb" data-act="weapon" style="right:104px;bottom:116px">SWAP</div>
   <div class="tb" data-act="cycle" style="right:190px;bottom:30px;width:60px;height:60px">ITEM<br>▸</div>
+  <div class="tb" data-act="throw" style="right:190px;bottom:116px;width:66px;height:66px">THROW</div>
   <div class="tb" data-act="pause" style="right:18px;top:18px;width:54px;height:54px">II</div>
 </div>
 
@@ -175,19 +178,56 @@ const DEFAULT_SAVE = () => ({
   curChar: null, curPet: null, muted: false
 });
 let save = DEFAULT_SAVE();
-function loadSave() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s) {
-      const d = DEFAULT_SAVE();
-      for (const k in d) {
-        if (s[k] === undefined) continue;
-        if (d[k] && typeof d[k] === 'object') save[k] = Object.assign(d[k], s[k]); else save[k] = s[k];
-      }
-    }
-  } catch (e) {}
+const SAVE_VERSION = 1;          // bump only with a migration below; never change SAVE_KEY
+const BACKUP_KEY = SAVE_KEY + '_backup';
+function mergeSave(s) {
+  // Start from defaults so new features added in updates get sane values,
+  // then copy every saved value over them. Unknown/old fields are kept too.
+  const out = DEFAULT_SAVE();
+  if (!s || typeof s !== 'object') return out;
+  for (const k in s) {
+    if (out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) && s[k] && typeof s[k] === 'object') out[k] = Object.assign(out[k], s[k]);
+    else if (s[k] !== undefined) out[k] = s[k];
+  }
+  // migrations for future save versions go here, e.g. if ((s.v || 1) < 2) { ... }
+  out.v = SAVE_VERSION;
+  return out;
 }
-function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+function saveScore(s) { // how far along a save is, used to pick the best copy
+  if (!s) return -1;
+  let n = 0; const p = s.progress || {};
+  for (const k in p) n += (p[k] || 0) * 1000;
+  return n + (s.coins || 0) + (s.beatGame ? 100000 : 0) + Object.values(s.unlocked || {}).filter(Boolean).length * 500;
+}
+function readKey(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+// IndexedDB mirror: survives some situations where localStorage gets cleared
+function idb(mode, fn) {
+  return new Promise(res => {
+    try {
+      const rq = indexedDB.open('crossHousehold', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+      rq.onsuccess = () => { try { const tx = rq.result.transaction('kv', mode); const r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => res(null); } catch (e) { res(null); } };
+      rq.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+function loadSave() {
+  const a = readKey(SAVE_KEY), b = readKey(BACKUP_KEY);
+  const best = saveScore(a) >= saveScore(b) ? a : b;
+  if (best) save = mergeSave(best);
+  // Check the IndexedDB copy too; if it is further along, restore it.
+  idb('readonly', st => st.get('save')).then(d => {
+    if (d && saveScore(d) > saveScore(save)) { save = mergeSave(d); persist(); if (typeof renderMenu === 'function' && state === 'menu') renderMenu(); }
+    else persist();
+  });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+}
+function persist() {
+  save.v = SAVE_VERSION;
+  const j = JSON.stringify(save);
+  try { localStorage.setItem(SAVE_KEY, j); localStorage.setItem(BACKUP_KEY, j); } catch (e) {}
+  idb('readwrite', st => st.put(JSON.parse(j), 'save'));
+}
 loadSave();
 
 // ====================== AUDIO ======================
@@ -222,7 +262,7 @@ const SFX = {
 const keys = {};
 const BIND = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], jump: ['Space', 'ArrowUp', 'KeyW'],
-  attack: ['KeyJ', 'KeyX'], item: ['KeyK', 'KeyC'], cycle: ['KeyQ'], weapon: ['Tab', 'KeyL'], pause: ['Escape', 'KeyP']
+  attack: ['KeyJ', 'KeyX'], item: ['KeyK', 'KeyC'], cycle: ['KeyQ'], weapon: ['Tab', 'KeyL'], pause: ['Escape', 'KeyP'], throw: ['KeyU', 'KeyV']
 };
 let virt = {}, pad = {}, actPrev = {}, padBtnPrev = [];
 function act(a) { return BIND[a].some(k => keys[k]) || !!virt[a] || !!pad[a]; }
@@ -250,6 +290,7 @@ function pollPad() {
     pad.weapon = pad.weapon || b(3);
     pad.cycle = pad.cycle || b(4) || b(5);
     pad.pause = pad.pause || b(9);
+    pad.throw = pad.throw || b(7) || b(6);
     if (state === 'puzzle') {
       for (let i = 0; i < 4; i++) { if (b(i) && !padBtnPrev[i]) answerPuzzle(i); }
     }
@@ -281,8 +322,8 @@ const CHARS = {
   tebes: { name: 'Tebes', speed: 4.3, jump: 11, hp: 4, dmg: 1.5, reach: 42, melee: 'Nails',
     perk: 'Runs faster than everyone. Long fingernails reach farther and hit harder. One less heart. A completely normal human.',
     quotes: ['I am a regular human with regular hands.', 'Greetings, fellow person.'] },
-  spencer: { name: 'Mr. Spencer', speed: 3.4, jump: 11, hp: 5, dmg: 1, reach: 30, melee: 'Kind Shove',
-    perk: 'Kindness buff: slowly heals, and some enemies are too charmed to fight him. Gets 30% off everything at Teagan\'s shop.',
+  spencer: { name: 'Mr. Spencer', speed: 3.4, jump: 11, hp: 5, dmg: 1.25, reach: 38, melee: 'Baseball Bat', throwKind: 'baseball', throwMax: 1,
+    perk: 'Kindness buff: slowly heals, and some enemies are too charmed to fight him. Gets 30% off everything at Teagan\'s shop. Swings a baseball bat, and throws one powerful baseball per level.',
     quotes: ['You\'re all doing great!', 'Have a wonderful day!'] }
 };
 const LOOKS = {
@@ -336,6 +377,8 @@ function drawPerson(c, x, y, lk, facing, t, o = {}) {
   c.save();
   const S = o.scale || 1, sc = S * (lk.short ? 0.88 : 1);
   c.translate(x + 11 * S, y + 44 * S); c.scale(facing < 0 ? -sc : sc, sc); c.translate(0, -44);
+  if (o.sit) c.translate(0, 13);
+  if (o.bob) c.translate(0, o.bob);
   const W = lk.wide ? 1.45 : 1;
   const sw = o.walk ? Math.sin(t * 0.35) : 0;
   const skin = o.red ? '#e9897a' : lk.skin;
@@ -347,7 +390,7 @@ function drawPerson(c, x, y, lk, facing, t, o = {}) {
     c.save(); c.translate(xo, 16); c.rotate(ang); c.fillStyle = lk.shirt; c.fillRect(-2, 0, 4, 9);
     c.fillStyle = skin; c.fillRect(-2, 9, 4, 4); c.restore();
   };
-  leg(-2 * W, sw); leg(2 * W, -sw);
+  if (o.sit) { leg(-2 * W, -3.1); leg(2 * W, -2.9); } else { leg(-2 * W, sw); leg(2 * W, -sw); }
   arm(-3 * W, -sw * 0.6);
   // torso
   c.fillStyle = lk.shirt; rr(c, -7 * W, 14, 14 * W, 17, 3); c.fill();
@@ -368,7 +411,8 @@ function drawPerson(c, x, y, lk, facing, t, o = {}) {
     if (o.shine) { c.fillStyle = `rgba(255,255,200,${0.5 + 0.5 * Math.sin(t * 0.8)})`; c.beginPath(); c.arc(0, 2, 6 + o.shine * 10, 0, Math.PI * 2); c.fill(); }
   }
   // eye
-  c.fillStyle = '#1a1a1a'; c.fillRect(3, 6, 2, 2);
+  c.fillStyle = '#1a1a1a';
+  if (o.closed) { c.fillRect(2.5, 7, 3.5, 1.2); } else c.fillRect(3, 6, 2, 2);
   if (lk.angry || o.red) { c.strokeStyle = '#1a1a1a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(1, 3.5); c.lineTo(6.5, 5.5); c.stroke(); }
   if (lk.glasses) {
     c.strokeStyle = '#111'; c.lineWidth = 1.2; c.strokeRect(1, 4.5, 6, 4.2);
@@ -381,8 +425,16 @@ function drawPerson(c, x, y, lk, facing, t, o = {}) {
   else { c.beginPath(); c.moveTo(2.5, 11); c.lineTo(5.5, 11); c.stroke(); }
   // front arm
   const atk = o.atk || 0;
-  const fa = atk > 0 ? -Math.PI / 2 + (1 - atk) * 0.6 : sw * 0.6;
+  const fa = o.armAng !== undefined ? o.armAng : atk > 0 ? -Math.PI / 2 + (1 - atk) * 0.6 : sw * 0.6;
+  const hx = 3 * W - Math.sin(fa) * 12, hy = 16 + Math.cos(fa) * 12;
+  if (o.bat) { // baseball bat in hand
+    c.save(); c.translate(hx, hy); c.rotate(atk > 0 ? fa - 0.25 : fa - 2.4);
+    c.fillStyle = '#b07a3e'; c.beginPath(); c.moveTo(-1.2, 0); c.lineTo(1.2, 0); c.lineTo(2.6, 20); c.lineTo(-2.6, 20); c.closePath(); c.fill();
+    c.fillStyle = '#3a2412'; c.fillRect(-1.4, -1, 2.8, 4); c.restore();
+  }
   arm(3 * W, fa);
+  if (o.hold === 'can') { c.save(); c.translate(hx, hy); c.rotate(o.canRot !== undefined ? o.canRot : Math.PI); c.fillStyle = '#2f9a2f'; rr(c, -2.5, -1, 5, 8, 1.2); c.fill(); c.fillStyle = '#d33'; c.fillRect(-2.5, 2, 5, 2); c.fillStyle = '#ccc'; c.fillRect(-2.5, 6.5, 5, 1); c.restore(); }
+  if (o.hold === 'vape') { c.save(); c.translate(hx, hy); c.rotate(fa); c.fillStyle = '#333'; rr(c, -1.5, -1, 3, 8, 1); c.fill(); c.fillStyle = '#6cf'; c.fillRect(-1, 3, 2, 2); c.restore(); }
   // nails
   if (lk.nails) {
     const hx = 3 * W + Math.sin(-fa) * 12 * -1 * -1, hy = 16 + Math.cos(fa) * 12;
@@ -418,7 +470,8 @@ function drawBear(c, x, y, facing, t, o = {}) {
 
 function drawSock(c, x, y, facing, t, o = {}) {
   const s = o.scale || 1;
-  c.save(); c.translate(x + 8 * s, y + 24 * s); c.scale((facing < 0 ? -1 : 1) * s, s);
+  const jit = o.angry ? (o.fist ? 1.6 : 0.8) * s : 0;
+  c.save(); c.translate(x + 8 * s + (jit ? rand(-jit, jit) : 0), y + 24 * s + (jit ? rand(-jit, jit) * 0.6 : 0)); c.scale((facing < 0 ? -1 : 1) * s, s);
   const sq = o.squash || 0; c.scale(1 + sq, 1 - sq);
   c.fillStyle = '#f6f6f6'; c.strokeStyle = '#aaa'; c.lineWidth = 1;
   rr(c, -6, -24, 11, 19, 3); c.fill(); c.stroke();
@@ -429,7 +482,7 @@ function drawSock(c, x, y, facing, t, o = {}) {
   if (o.angry) { c.strokeStyle = '#111'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-1, -19); c.lineTo(2, -17.5); c.moveTo(6, -19); c.lineTo(3, -17.5); c.stroke(); }
   if (o.sleepy) { c.strokeStyle = '#111'; c.lineWidth = 1; c.beginPath(); c.moveTo(-0.5, -15); c.lineTo(2, -15); c.moveTo(2.5, -15); c.lineTo(5, -15); c.stroke(); }
   if (o.fist) {
-    const sh = Math.sin(t * 1.2) * 2.5;
+    const sh = Math.sin(t * 2.4) * 3.5;
     c.fillStyle = '#f6f6f6'; c.strokeStyle = '#888';
     c.beginPath(); c.arc(12, -12 + sh, 5.5, 0, 7); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(9, -14 + sh); c.lineTo(15, -14 + sh); c.moveTo(9, -11.5 + sh); c.lineTo(15, -11.5 + sh); c.stroke();
@@ -437,23 +490,79 @@ function drawSock(c, x, y, facing, t, o = {}) {
   c.restore();
 }
 
-function drawTeaganCanvas() {
+function drawTeaganCanvas(t = 0) {
   const tc = $('teaganCv'), c = tc.getContext('2d'); c.clearRect(0, 0, 150, 190);
   c.fillStyle = '#2b1119'; c.fillRect(0, 140, 150, 50);
+  // vape cycle: idle -> raise vape -> huff -> cough fit -> idle
+  const P = 480, ph = t % P;
+  let armAng, hold, bob = 0, say = null;
+  if (ph >= 140 && ph < 190) { const u = (ph - 140) / 50; armAng = -2.75 * Math.min(1, u * 1.6); hold = 'vape'; }
+  else if (ph >= 190 && ph < 240) { armAng = -2.75; hold = 'vape'; }
+  else if (ph >= 240 && ph < 380) { const u = (ph - 240) / 140; armAng = -2.75 * Math.max(0, 1 - u * 3); hold = 'vape'; bob = Math.sin(ph * 1.3) > 0.4 ? -2.5 : 0; say = '*cough* *COUGH*'; }
+  drawPerson(c, 48, 24, LOOKS.teagan, 1, 0, { scale: 2.4, armAng, hold, bob, closed: ph >= 190 && ph < 240 || (bob < 0) });
+  // vapor
+  const cloud = (cx, cy, r, a) => { c.fillStyle = `rgba(225,232,240,${a})`; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.arc(cx + r * 0.8, cy - r * 0.4, r * 0.8, 0, 7); c.arc(cx - r * 0.7, cy - r * 0.3, r * 0.7, 0, 7); c.fill(); };
+  if (ph >= 200 && ph < 240) { const u = (ph - 200) / 40; cloud(88 + u * 6, 46 - u * 3, 3 + u * 4, 0.7); }
+  if (ph >= 240 && ph < 420) {
+    const u = (ph - 240) / 180;
+    cloud(96 + u * 30, 40 - u * 28, 8 + u * 12, 0.75 * (1 - u));
+    if (ph < 380 && bob < 0) { cloud(92, 50, 5, 0.6); }
+  }
   c.fillStyle = '#6b4a2a'; c.fillRect(0, 128, 150, 14);
-  drawPerson(c, 48, 24, LOOKS.teagan, 1, 0, { scale: 2.4 });
   // counter items
   c.fillStyle = '#3f9a3f'; rr(c, 14, 112, 12, 18, 3); c.fill();
   c.fillStyle = '#c33'; c.fillRect(14, 118, 12, 5);
   c.fillStyle = '#8a5a2a'; rr(c, 120, 108, 14, 22, 3); c.fill(); c.fillStyle = '#5a3a1a'; c.fillRect(124, 102, 6, 7);
+  if (say) txt(c, say, 75, 14, 12, '#fff', 'center', '#000');
 }
-function drawCardCanvas(cvs, key) {
+
+// ---- character select idle animations ----
+const IDLE = {};
+const RARE = { chris: ['dew', 220], adrianne: ['sit', 720], josh: ['sleep', 380], tebes: ['run', 230], spencer: ['swing', 90] };
+let menuCards = [];
+function idleState(key, t) {
+  let st = IDLE[key];
+  if (!st) st = IDLE[key] = { anim: null, start: 0, end: 0, nextRare: t + rand(600, 2100), nextFidget: t + rand(120, 400) };
+  if (st.anim && t >= st.end) {
+    if (st.anim === RARE[key][0]) st.nextRare = t + rand(1500, 3600);
+    st.anim = null; st.nextFidget = t + rand(150, 450);
+  }
+  if (!st.anim) {
+    if (t >= st.nextRare) { st.anim = RARE[key][0]; st.start = t; st.end = t + RARE[key][1]; }
+    else if (t >= st.nextFidget) { st.anim = pickOne(['scratch', 'scratch', 'look', 'tap']); st.start = t; st.end = t + (st.anim === 'look' ? 90 : 70); }
+  }
+  return st;
+}
+function drawCardCanvas(cvs, key, t = 0) {
   const c = cvs.getContext('2d'); c.clearRect(0, 0, cvs.width, cvs.height);
   const g = c.createLinearGradient(0, 0, 0, cvs.height); g.addColorStop(0, '#3a1520'); g.addColorStop(1, '#170a0f');
   c.fillStyle = g; c.fillRect(0, 0, cvs.width, cvs.height);
   c.fillStyle = '#e8b931'; c.globalAlpha = .25; c.beginPath(); c.ellipse(48, 112, 30, 6, 0, 0, 7); c.fill(); c.globalAlpha = 1;
-  drawPerson(c, 24, 12, LOOKS[key], 1, 0, { scale: 2.2, smile: true });
-  if (key === 'adrianne') drawBear(c, 66, 88, -1, 0);
+  const st = idleState(key, t), u = st.anim ? (t - st.start) / (st.end - st.start) : 0;
+  const o = { scale: 2.2, smile: true, bat: key === 'spencer' && st.anim !== 'scratch' };
+  let facing = 1, pt = 0, note = null;
+  switch (st.anim) {
+    case 'scratch': o.armAng = -Math.PI + 0.35 + Math.sin(t * 0.9) * 0.18; o.smile = false; break;
+    case 'look': facing = -1; break;
+    case 'tap': o.bob = Math.floor(t / 7) % 2 ? -1 : 0; break;
+    case 'dew': { // Chris drinks a Mountain Dew
+      const up = u < 0.15 ? u / 0.15 : u > 0.82 ? Math.max(0, (1 - u) / 0.18) : 1;
+      o.armAng = -2.2 * up; o.hold = 'can'; o.canRot = Math.PI + (1.2 - Math.PI) * up; o.smile = false;
+      if (u > 0.2 && u < 0.8) o.closed = true;
+      if (u > 0.84) note = 'Ahh!';
+      break;
+    }
+    case 'sit': o.sit = true; if (u > 0.3 && u < 0.9) o.closed = Math.floor(t / 90) % 4 === 0; break; // Adrianne sits on the floor
+    case 'sleep': o.closed = true; o.smile = false; o.bob = Math.sin(t * 0.06) * 0.8; note = Math.floor(t / 30) % 2 ? 'z' : 'Z z'; break; // Josh sleeps standing up
+    case 'run': o.walk = true; pt = t * 2.4; o.bob = -Math.abs(Math.sin(t * 0.84)) * 1.5; break; // Tebes runs in place
+    case 'swing': o.atk = u < 0.5 ? u * 2 : (1 - u) * 2; break;
+  }
+  drawPerson(c, 24, 12, LOOKS[key], facing, pt, o);
+  if (key === 'adrianne') drawBear(c, st.anim === 'sit' ? 74 : 66, 88, -1, 0);
+  if (note) txt(c, note, key === 'josh' ? 72 : 70, key === 'josh' ? 14 - (t % 60) / 10 : 16, key === 'josh' ? 13 : 12, '#fff', 'center', '#000');
+}
+function animateMenu(t) {
+  for (const mc of menuCards) if (mc.cvs.isConnected) drawCardCanvas(mc.cvs, mc.key, t);
 }
 
 // ====================== LEVEL BUILDING ======================
@@ -555,7 +664,7 @@ function lvJorgen() {
   gate(L, 34); plat(L, 37, 11, 2); plat(L, 40, 8, 2); pick(L, 'dew', 40, 7); coinArc(L, 44, 11, 5);
   enemy(L, 'roller', 51); pick(L, 'heart', 53, 12);
   L.arena = { c: 56 }; L.boss = { type: 'jorgen', c: 76 };
-  plat(L, 63, 11, 3); plat(L, 70, 9, 3);
+  plat(L, 63, 11, 3); plat(L, 70, 9, 3); pick(L, 'heart', 71, 8);
   L.exit = { c: 86, locked: true };
   L.tips = ['Something in here is shaking its fist at you.'];
   return L;
@@ -593,6 +702,12 @@ const ITEM_INFO = {
   cocaine: { name: 'Cocaine', icon: '❄️', price: 60, desc: 'Run 50% faster and jump higher for 20 seconds.' },
   heroin: { name: 'Heroin', icon: '💉', price: 80, desc: 'You feel nothing. Take half damage for 25 seconds.' }
 };
+const THROWS = {
+  knife: { name: 'Throwing Knife', icon: '🔪', dmg: 2, bossDmg: 1.5, speed: 9 },
+  baseball: { name: 'Baseball', icon: '⚾', dmg: 6, bossDmg: 4, speed: 11 }
+};
+function throwKind() { return CHARS[save.curChar].throwKind || 'knife'; }
+function throwMax() { return CHARS[save.curChar].throwMax || 3; }
 function maxHp() { return CHARS[save.curChar].hp + save.maxHpBonus; }
 function weaponList() {
   const w = [CHARS[save.curChar].melee];
@@ -659,7 +774,7 @@ function startLevel(mi, li) {
   curMi = mi; curLi = li;
   const def = MISSIONS[mi].levels[li];
   L = def.build(); L.id = def.id;
-  player = { x: L.start.c * T + 5, y: GROUND * T - 44 - 0.01, w: 22, h: 44, vx: 0, vy: 0, facing: 1, hp: maxHp(), atk: 0, atkCd: 0, inv: 60, stuck: 0, mash: 0, slow: 0, kb: 0, kbv: 0, coyote: 0, jumpBuf: 0, say: null, walking: false, onGround: false };
+  player = { x: L.start.c * T + 5, y: GROUND * T - 44 - 0.01, w: 22, h: 44, vx: 0, vy: 0, facing: 1, hp: maxHp(), atk: 0, atkCd: 0, inv: 60, stuck: 0, mash: 0, slow: 0, kb: 0, kbv: 0, coyote: 0, jumpBuf: 0, say: null, walking: false, onGround: false, throws: throwMax() };
   enemies = L.enemies.map(makeEnemy);
   boss = L.boss ? makeBoss(L.boss) : null;
   bossActive = !!(boss && !L.arena); bossIntro = 0;
@@ -728,6 +843,15 @@ function updatePlayer() {
   const sc1 = Math.floor(p.x / T), sc2 = Math.floor((p.x + p.w) / T);
   for (let c = sc1; c <= sc2; c++) if (tileAt(c, GROUND - 1) === '^' && p.y + p.h > (GROUND - 1) * T + 14) { hurtPlayer(1, p.x + 11 - p.facing * 10); p.vy = -8; break; }
   if (p.y > ROWS * T + 30) { die('You fell.'); return; }
+  // throw
+  if (pressed('throw') && p.atkCd <= 0) {
+    if (p.throws > 0) {
+      const k = throwKind(), TI = THROWS[k];
+      p.throws--; p.atkCd = 18; p.atk = 10; SFX.shoot();
+      projectiles.push({ type: k, owner: 'p', x: p.x + 11 + p.facing * 14, y: p.y + 24, vx: p.facing * TI.speed, vy: -0.6, grav: k === 'baseball' ? 0.06 : 0.09, r: k === 'baseball' ? 9 : 8, life: 110, spin: 0, dir: p.facing });
+      floatText(`${TI.icon} ${p.throws} left`, p.x + 11, p.y - 20, '#ffe680', 13);
+    } else floatText(`Out of ${THROWS[throwKind()].name.toLowerCase()}s this level`, p.x + 11, p.y - 20, '#bbb', 12);
+  }
   // attack
   if (pressed('attack') && p.atkCd <= 0) {
     const w = weaponList()[curWeapon];
@@ -1036,7 +1160,19 @@ function updateProjectiles() {
       for (const a of enemies) if (a.ally && !a.dead && Math.hypot(pr.x - (a.x + a.w / 2), pr.y - (a.y + a.h / 2)) < pr.r + 12) { a.hp -= 1; a.hurt = 10; pr.life = 0; if (a.hp <= 0) a.dead = true; }
       if (tileHit) { pr.life = 0; if (pr.type === 'vape') { smoke(pr.x, pr.y - 10, 7); } else burst(pr.x, pr.y, '#ddd', 5, 2); }
     } else {
-      if (pr.type === 'can') {
+      if (pr.type === 'knife' || pr.type === 'baseball') {
+        const TI = THROWS[pr.type], hb = { x: pr.x - pr.r, y: pr.y - pr.r, w: pr.r * 2, h: pr.r * 2 };
+        if (tileHit) { pr.life = 0; burst(pr.x, pr.y, pr.type === 'knife' ? '#ccd' : '#fff', 6, 2); continue; }
+        for (const e of enemies) if (!e.dead && !e.ally && overlap(hb, e)) {
+          damageEnemy(e, TI.dmg, pr.dir); pr.life = 0;
+          if (pr.type === 'baseball') { shake = 7; SFX.boom(); burst(pr.x, pr.y, '#fff', 14, 4); floatText('HOME RUN!', pr.x, pr.y - 20, '#ffe680', 16); }
+          break;
+        }
+        if (pr.life > 0 && boss && bossActive && !boss.dead && overlap(hb, boss)) {
+          damageBoss(TI.bossDmg); pr.life = 0;
+          if (pr.type === 'baseball') { shake = 9; SFX.boom(); burst(pr.x, pr.y, '#fff', 18, 5); floatText('HOME RUN!', pr.x, pr.y - 20, '#ffe680', 18); }
+        }
+      } else if (pr.type === 'can') {
         let boom = tileHit;
         for (const e of enemies) if (!e.dead && !e.ally && overlap({ x: pr.x - 6, y: pr.y - 6, w: 12, h: 12 }, e)) boom = true;
         if (boss && bossActive && !boss.dead && overlap({ x: pr.x - 6, y: pr.y - 6, w: 12, h: 12 }, boss)) boom = true;
@@ -1718,7 +1854,7 @@ function drawPlayer() {
   const p = player;
   if (p.inv > 0 && !p.stuck && Math.floor(p.inv / 4) % 2) return;
   const atk = p.atk > 0 ? p.atk / 14 : 0;
-  drawPerson(ctx, p.x, p.y, LOOKS[save.curChar], p.facing, gT, { walk: p.walking && p.onGround, atk, smile: save.curChar === 'spencer' });
+  drawPerson(ctx, p.x, p.y, LOOKS[save.curChar], p.facing, gT, { walk: p.walking && p.onGround, atk, smile: save.curChar === 'spencer', bat: save.curChar === 'spencer' });
   if (p.stuck) {
     txt(ctx, 'MASH ATTACK!', p.x + 11, p.y - 52, 14, '#ffe680');
     ctx.fillStyle = '#3a1c25'; ctx.fillRect(p.x - 14, p.y - 42, 50, 7); ctx.fillStyle = '#e8b931'; ctx.fillRect(p.x - 14, p.y - 42, 50 * p.mash / 7, 7);
@@ -1735,6 +1871,8 @@ function drawProjectile(pr) {
   else if (pr.type === 'vape') { c.rotate(pr.spin); c.fillStyle = '#333'; rr(c, -4, -9, 8, 18, 2); c.fill(); c.fillStyle = '#6cf'; c.fillRect(-2, -2, 4, 4); if (gT % 4 === 0) particles.push({ x: pr.x, y: pr.y, vx: 0, vy: -0.3, life: 40, max: 60, color: 'smoke', size: 6 }); }
   else if (pr.type === 'bubble') { c.fillStyle = 'rgba(255,255,255,.9)'; c.strokeStyle = '#333'; c.lineWidth = 2; rr(c, -24, -12, 48, 22, 8); c.fill(); c.stroke(); txt(c, pr.word, 0, -1, 11, '#333', 'center', null); }
   else if (pr.type === 'can') { c.rotate(pr.spin); c.fillStyle = '#2f9a2f'; rr(c, -5, -8, 10, 16, 2); c.fill(); c.fillStyle = '#d33'; c.fillRect(-5, -2, 10, 4); }
+  else if (pr.type === 'knife') { c.rotate(pr.spin * 1.6); c.fillStyle = '#d9dde6'; c.beginPath(); c.moveTo(-2, -2); c.lineTo(11, 0); c.lineTo(-2, 2); c.fill(); c.fillStyle = '#5a3a22'; c.fillRect(-9, -2, 7, 4); c.fillStyle = '#999'; c.fillRect(-3, -3.5, 2, 7); }
+  else if (pr.type === 'baseball') { c.rotate(pr.spin); c.fillStyle = '#fafafa'; c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fill(); c.strokeStyle = '#999'; c.lineWidth = 1; c.stroke(); c.strokeStyle = '#d33'; c.lineWidth = 1.2; c.beginPath(); c.arc(-7, 0, 5, -0.9, 0.9); c.stroke(); c.beginPath(); c.arc(7, 0, 5, Math.PI - 0.9, Math.PI + 0.9); c.stroke(); }
   else if (pr.type === 'hypno') { for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(200,100,255,${1 - i * 0.3})`; c.lineWidth = 3; c.beginPath(); c.arc(-pr.vx * i * 1.5, 0, 6 + i * 3 + Math.sin(gT * 0.5) * 2, 0, 7); c.stroke(); } }
   c.restore();
 }
@@ -1747,12 +1885,14 @@ function drawHUD() {
   txt(c, `${save.coins}  (+${levelCoins} this level)`, 42, 52, 15, '#ffe9a0', 'left');
   if (save.curChar === 'chris') { c.fillStyle = '#2f9a2f'; rr(c, 22, 66, 12, 18, 3); c.fill(); c.fillStyle = '#d33'; c.fillRect(22, 72, 12, 4); txt(c, `Mountain Dews: ${save.dews}${save.dewGun ? ' (gun owned)' : ' / 5'}`, 42, 76, 14, '#bff0a0', 'left'); }
   // right panel
-  c.fillStyle = 'rgba(20,8,12,.55)'; rr(c, VW - 318, 8, 310, 64, 10); c.fill();
+  c.fillStyle = 'rgba(20,8,12,.55)'; rr(c, VW - 318, 8, 310, 82, 10); c.fill();
   txt(c, L.name, VW - 14, 24, 14, '#e8b931', 'right');
   const w = weaponList();
   txt(c, `Weapon: ${w[curWeapon]}${w.length > 1 ? '  [Tab/Y]' : ''}`, VW - 14, 44, 13, '#fff', 'right');
   const ik = ITEM_KEYS[selItem];
   txt(c, `Item: ${ITEM_INFO[ik].icon} ${ITEM_INFO[ik].name} x${save.items[ik]}  [K/B use · Q/LB pick]`, VW - 14, 62, 12, save.items[ik] ? '#bfe' : '#999', 'right');
+  const TI = THROWS[throwKind()];
+  txt(c, `Throw: ${TI.icon.repeat(Math.max(0, p.throws))}${p.throws ? '' : '—'}  [U/V · RT]`, VW - 14, 80, 12, p.throws ? '#ffe9a0' : '#999', 'right');
   // buffs
   let bx = 16; const by = save.curChar === 'chris' ? 106 : 84;
   for (const k of ['weed', 'cocaine', 'heroin']) if (buffs[k] > 0) { txt(c, `${ITEM_INFO[k].icon} ${Math.ceil(buffs[k] / 60)}s`, bx, by, 14, '#fff', 'left'); bx += 70; }
@@ -1800,12 +1940,12 @@ const ORDER = ['chris', 'adrianne', 'josh', 'tebes', 'spencer', 'lock1', 'lock2'
 let menuSel = save.curChar;
 function renderMenu() {
   state = 'menu'; setTouch(false);
-  const grid = $('charGrid'); grid.innerHTML = '';
+  const grid = $('charGrid'); grid.innerHTML = ''; menuCards = [];
   for (const k of ORDER) {
     const locked = k.startsWith('lock') || (k === 'spencer' && !save.unlocked.spencer);
     const card = document.createElement('div'); card.className = 'card' + (locked ? ' locked' : '') + (menuSel === k ? ' sel' : '');
     if (locked) card.innerHTML = '<div class="q">?</div><div class="nm">???</div>';
-    else { const cvs = document.createElement('canvas'); cvs.width = 96; cvs.height = 120; drawCardCanvas(cvs, k); card.appendChild(cvs); const n = document.createElement('div'); n.className = 'nm'; n.textContent = CHARS[k].name; card.appendChild(n); }
+    else { const cvs = document.createElement('canvas'); cvs.width = 96; cvs.height = 120; drawCardCanvas(cvs, k, uiT); menuCards.push({ cvs, key: k }); card.appendChild(cvs); const n = document.createElement('div'); n.className = 'nm'; n.textContent = CHARS[k].name; card.appendChild(n); }
     card.onclick = () => { menuSel = k; renderMenu(); };
     grid.appendChild(card);
   }
@@ -1825,7 +1965,7 @@ function renderMenu() {
     petHtml += save.pets.jorgen ? `<button class="small ${save.curPet === 'jorgen' ? 'sel' : ''}" data-pet="jorgen">👊 Jorgen</button>` : '<button class="small" disabled title="Defeat him first">👊 ?</button>';
     petHtml += '</div><div style="font-size:12px;opacity:.75;margin-top:4px">Sven: calm, lazy, occasionally jumps off cliffs. Jorgen: feisty, shakes his toe-fist, and only attacks Vanna White and white people (and white things).</div>';
     info.innerHTML = `<div class="desc"><h3 style="margin-top:0">${C.name}</h3><div>${C.perk}</div>${petHtml}</div>
-      <div><div class="stat"><b>Speed</b>${bar(C.speed / 4.5)}</div><div class="stat"><b>Power</b>${bar(C.dmg / 1.6)}</div><div class="stat"><b>Health</b>${bar(C.hp / 5)}</div><div class="stat"><b>Melee</b> ${C.melee}</div></div>`;
+      <div><div class="stat"><b>Speed</b>${bar(C.speed / 4.5)}</div><div class="stat"><b>Power</b>${bar(C.dmg / 1.6)}</div><div class="stat"><b>Health</b>${bar(C.hp / 5)}</div><div class="stat"><b>Melee</b> ${C.melee}</div><div class="stat"><b>Throw</b> ${THROWS[C.throwKind || 'knife'].icon} ${THROWS[C.throwKind || 'knife'].name} ×${C.throwMax || 3}</div></div>`;
     info.querySelectorAll('[data-pet]').forEach(b => b.onclick = () => { save.curPet = b.dataset.pet || null; persist(); renderMenu(); });
     $('playBtn').disabled = false;
   }
@@ -1857,7 +1997,7 @@ $('mapChar').onclick = () => { menuSel = save.curChar; renderMenu(); };
 
 let shopReturn = 'map';
 function openShop(from) {
-  shopReturn = from; state = 'shop'; setTouch(false); drawTeaganCanvas();
+  shopReturn = from; state = 'shop'; setTouch(false); shopOpenT = uiT; drawTeaganCanvas(20);
   $('teaganSay').textContent = save.curChar === 'spencer' ? 'Oh. Mr. Spencer. You\'re too nice to me. Everything\'s 30% off for you.' :
     save.curChar === 'chris' ? pickOne(['Got any Mountain Dews for me? I collect them. For reasons.', 'Hi Chris. Don\'t tell anyone about my shop.']) :
     pickOne(['Oh. Hi. Don\'t tell my mom.', 'Everything here is... legit. Mostly.', 'I\'m a nerd, not a cop.', 'Cash only. Coins count as cash.']);
@@ -1899,6 +2039,25 @@ $('restartBtn').onclick = () => startLevel(curMi, curLi);
 $('quitBtn').onclick = openMap;
 $('winMap').onclick = openMap;
 $('winMenu').onclick = () => { menuSel = save.curChar; renderMenu(); };
+// ---- save codes (backup / move to another device) ----
+function saveNote(t) { const n = $('saveNote'); if (n) { n.textContent = t; clearTimeout(saveNote.t); saveNote.t = setTimeout(() => n.textContent = '', 6000); } }
+function makeSaveCode() { return 'CROSS1-' + btoa(unescape(encodeURIComponent(JSON.stringify(save)))); }
+$('exportBtn').onclick = async () => {
+  persist(); const code = makeSaveCode();
+  try { await navigator.clipboard.writeText(code); saveNote('Save code copied! Paste it somewhere safe (an email or note to yourself).'); }
+  catch (e) { prompt('Copy this save code and keep it somewhere safe:', code); }
+};
+$('importBtn').onclick = () => {
+  const code = (prompt('Paste your save code:') || '').trim();
+  if (!code) return;
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(code.replace(/^CROSS1-/, '')))));
+    if (!data || typeof data !== 'object' || !data.progress) throw new Error('bad');
+    if (!confirm('Replace your current progress with this save code?')) return;
+    save = mergeSave(data); persist(); menuSel = save.curChar && CHARS[save.curChar] ? save.curChar : null; renderMenu();
+    saveNote('Save loaded!');
+  } catch (e) { alert("That save code didn't work. Make sure you copied the whole thing."); }
+};
 $('resetBtn').onclick = () => { if (confirm('Erase all progress, coins, and unlocks?')) { save = DEFAULT_SAVE(); persist(); menuSel = null; renderMenu(); } };
 function toggleMute() { save.muted = !save.muted; persist(); $('muteBtn').textContent = save.muted ? '🔇 Sound off' : '🔊 Sound on'; }
 $('muteBtn').onclick = toggleMute;
@@ -1933,6 +2092,7 @@ function step() {
   else if (state === 'play') update();
   for (const a in BIND) actPrev[a] = act(a);
 }
+let uiT = 0, shopOpenT = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
   if (!last) last = ts;
@@ -1942,6 +2102,9 @@ function frame(ts) {
   while (acc >= STEP && n < 5) { step(); acc -= STEP; n++; }
   if (n >= 5) acc = 0;
   if (L && player) render(); else { ctx.fillStyle = '#170a0f'; ctx.fillRect(0, 0, VW, VH); }
+  uiT = Math.floor(ts / (1000 / 60));
+  if (state === 'menu') animateMenu(uiT);
+  else if (state === 'shop') drawTeaganCanvas(uiT - shopOpenT + 20);
 }
 renderMenu();
 requestAnimationFrame(frame);
