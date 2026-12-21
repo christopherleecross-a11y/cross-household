@@ -9,6 +9,7 @@
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#120b0e;color:var(--paper);font-family:"Trebuchet MS",Verdana,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
   #wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#000;box-shadow:0 0 40px #000}
+  .padfocus{outline:4px solid #fff !important;outline-offset:2px;box-shadow:0 0 0 8px rgba(232,185,49,.85),0 0 18px rgba(232,185,49,.9) !important;position:relative;z-index:1}
   canvas#c{display:block;width:100%;height:100%;image-rendering:auto}
   .screen{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:18px;background:rgba(18,8,12,.86);z-index:5}
   .screen.show{display:flex}
@@ -88,7 +89,7 @@
       <div class="help">
         <b>Goal:</b> get through each mission and make it to the Cross household. Grab coins as you go. If you die, the level restarts, you lose the coins you picked up in that level, and you drop 10% of your wallet.<br>
         <b>Keyboard:</b> <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move · <kbd>Space</kbd>/<kbd>W</kbd>/<kbd>↑</kbd> jump · <kbd>J</kbd>/<kbd>X</kbd> attack · <kbd>Tab</kbd>/<kbd>L</kbd> switch weapon · <kbd>Q</kbd> pick item · <kbd>K</kbd>/<kbd>C</kbd> use item · <kbd>U</kbd>/<kbd>V</kbd> throw · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>F</kbd> full screen<br>
-        <b>Xbox controller:</b> stick/D-pad move · <b>A</b> jump · <b>X</b> attack · <b>Y</b> switch weapon · <b>B</b> use item · <b>LB/RB</b> pick item · <b>Menu</b> pause. On puzzle gates, A/B/X/Y pick answers 1–4.<br>
+        <b>Xbox controller:</b> stick/D-pad move · <b>A</b> jump · <b>X</b> attack · <b>Y</b> switch weapon · <b>B</b> use item · <b>LB/RB</b> pick item · <b>Menu</b> pause · <b>RT/LT</b> throw. In menus: D-pad/stick moves the highlight, <b>A</b> selects, <b>B</b> goes back. On puzzle gates, A/B/X/Y pick answers 1–4.<br>
         <b>Puzzle gates</b> (locked doors with a <b>?</b>) ask a math question. A wrong answer costs a heart. Chris just walks through them.<br>
         <b>Teagan's Shop</b> opens from the map and after each level.
       </div>
@@ -132,7 +133,7 @@
 <div class="screen" id="dead"><div class="panel center" style="max-width:520px"><h2>You died.</h2><div id="deadBody"></div><div class="row" style="margin-top:12px"><button class="gold" id="retryBtn">↻ Retry level</button><button id="deadMap">Map</button></div></div></div>
 
 <!-- PAUSE -->
-<div class="screen" id="pause"><div class="panel center" style="max-width:520px"><h2>Paused</h2><div class="row"><button class="gold" id="resumeBtn">Resume</button><button id="restartBtn">Restart level</button><button id="quitBtn">Quit to map</button><button class="fsBtn" id="fsBtn2">⛶ Full screen</button></div><div class="help" style="margin-top:12px;text-align:left">Move: arrows/WASD · Jump: Space · Attack: J/X · Weapon: Tab/L · Item: Q pick, K/C use · Throw: U/V · Mute: M · Full screen: F<br>Controller: A jump · X attack · Y weapon · B item · LB/RB pick item · RT/LT throw</div></div></div>
+<div class="screen" id="pause"><div class="panel center" style="max-width:520px"><h2>Paused</h2><div class="row"><button class="gold" id="resumeBtn">Resume</button><button id="restartBtn">Restart level</button><button id="quitBtn">Quit to map</button><button class="fsBtn" id="fsBtn2">⛶ Full screen</button></div><div class="help" style="margin-top:12px;text-align:left">Move: arrows/WASD · Jump: Space · Attack: J/X · Weapon: Tab/L · Item: Q pick, K/C use · Throw: U/V · Mute: M · Full screen: F<br>Controller: A jump · X attack · Y weapon · B item · LB/RB pick item · RT/LT throw<br>Menus: D-pad / stick to move · A select · B back</div></div></div>
 
 <!-- PUZZLE -->
 <div class="screen" id="puzzle"><div class="panel" style="max-width:560px"><h2>🔒 Puzzle Gate</h2><p class="sub">Answer to unlock. Wrong answers hurt.</p><div class="puz" id="puzQ">?</div><div class="choices" id="puzChoices"></div><div class="row" style="margin-top:10px"><button class="small" id="puzBack">Back away</button></div></div></div>
@@ -2092,6 +2093,83 @@ function step() {
   else if (state === 'play') update();
   for (const a in BIND) actPrev[a] = act(a);
 }
+
+// ====================== CONTROLLER MENU NAVIGATION ======================
+// D-pad / left stick moves a highlight between buttons on any menu screen, A presses, B goes back.
+const BACK_BTN = { map: 'mapChar', shop: 'shopBack', pause: 'resumeBtn', puzzle: 'puzBack', dead: 'deadMap', win: 'winMap' };
+let uiFocus = null, uiPrevBtn = [], uiHeld = { dir: null, next: 0 }, uiPadSeen = false;
+function activeScreen() { return document.querySelector('.screen.show'); }
+function uiFocusables(scr) {
+  return [...scr.querySelectorAll('button, .card, summary')].filter(el => !el.disabled && el.offsetParent !== null && el.getClientRects().length);
+}
+function setUiFocus(el) {
+  if (uiFocus && uiFocus !== el) uiFocus.classList.remove('padfocus');
+  uiFocus = el;
+  if (el) { el.classList.add('padfocus'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}
+function defaultFocus(list, scr) {
+  const lv = list.filter(el => el.classList.contains('lv'));
+  if (lv.length) return lv.filter(el => !el.classList.contains('done')).pop() || lv[lv.length - 1];
+  return list.find(el => el.classList.contains('card') && el.classList.contains('sel'))
+    || list.find(el => el.classList.contains('gold')) || list[0] || null;
+}
+function moveUiFocus(dir, list) {
+  if (!uiFocus || !list.includes(uiFocus)) { setUiFocus(defaultFocus(list)); return; }
+  const r0 = uiFocus.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of list) {
+    if (el === uiFocus) continue;
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const dx = x - cx, dy = y - cy;
+    let along, perp;
+    if (dir === 'left') { along = -dx; perp = Math.abs(dy); }
+    else if (dir === 'right') { along = dx; perp = Math.abs(dy); }
+    else if (dir === 'up') { along = -dy; perp = Math.abs(dx); }
+    else { along = dy; perp = Math.abs(dx); }
+    if (along <= 4) continue;
+    const score = along + perp * 2.2;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) { setUiFocus(best); snd(660, .04, 'square', .025); }
+}
+function uiPadNav(ts) {
+  const scr = activeScreen();
+  const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  if (!gps.length) return;
+  const btn = i => gps.some(g => g.buttons[i] && g.buttons[i].pressed);
+  const ax = (i) => { let v = 0; for (const g of gps) if (Math.abs(g.axes[i] || 0) > Math.abs(v)) v = g.axes[i] || 0; return v; };
+  const now = [0, 1, 12, 13, 14, 15].map(btn);
+  const prev = uiPrevBtn; uiPrevBtn = now;
+  const edge = k => now[k] && !prev[k];
+  if (!scr || scr.id === 'puzzle') { if (uiFocus) setUiFocus(null); return; } // puzzles use A/B/X/Y as answers
+  const list = uiFocusables(scr);
+  if (!list.length) return;
+  if (uiFocus && (!uiFocus.isConnected || !list.includes(uiFocus))) setUiFocus(null);
+  // direction with auto-repeat while held
+  const lx = ax(0), ly = ax(1);
+  const dir = now[4] || lx < -0.5 ? 'left' : now[5] || lx > 0.5 ? 'right' : now[2] || ly < -0.5 ? 'up' : now[3] || ly > 0.5 ? 'down' : null;
+  if (dir) {
+    uiPadSeen = true;
+    if (uiHeld.dir !== dir) { uiHeld = { dir, next: ts + 380 }; moveUiFocus(dir, list); }
+    else if (ts >= uiHeld.next) { uiHeld.next = ts + 140; moveUiFocus(dir, list); }
+  } else uiHeld.dir = null;
+  if (edge(0) || edge(1)) uiPadSeen = true;
+  if (edge(0)) { // A = press
+    if (!uiFocus) { setUiFocus(defaultFocus(list)); return; }
+    const idx = list.indexOf(uiFocus), el = uiFocus;
+    el.click();
+    // screen may have re-rendered: keep the highlight in the same spot
+    const scr2 = activeScreen();
+    if (scr2) { const l2 = uiFocusables(scr2); if (!el.isConnected || !l2.includes(el)) setUiFocus(scr2 === scr ? (l2[Math.min(idx, l2.length - 1)] || null) : defaultFocus(l2)); else setUiFocus(el); }
+  } else if (edge(1)) { // B = back
+    let back = BACK_BTN[scr.id] && $(BACK_BTN[scr.id]);
+    if (scr.id === 'results') { const bs = [...scr.querySelectorAll('#resBtns button')]; back = bs[bs.length - 1]; }
+    if (back && !back.disabled && back.offsetParent !== null) back.click();
+  }
+  // first time a controller is used on a screen, show where the highlight is
+  if (uiPadSeen && !uiFocus) setUiFocus(defaultFocus(uiFocusables(activeScreen() || scr)));
+}
+addEventListener('mousemove', () => { if (uiFocus) { setUiFocus(null); uiPadSeen = false; } });
 let uiT = 0, shopOpenT = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -2105,6 +2183,7 @@ function frame(ts) {
   uiT = Math.floor(ts / (1000 / 60));
   if (state === 'menu') animateMenu(uiT);
   else if (state === 'shop') drawTeaganCanvas(uiT - shopOpenT + 20);
+  uiPadNav(ts);
 }
 renderMenu();
 requestAnimationFrame(frame);
