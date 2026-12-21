@@ -1521,7 +1521,7 @@ function moveEnt(e) {
 function overlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
 function isPitCol(c) { return !solid(tileAt(c, GROUND)) && !solid(tileAt(c, ROWS - 1)) && c > 0 && c < L.w - 1; }
 function floatText(text, x, y, color = '#fff', size = 16, life = 70) { floats.push({ text, x, y, color, size, life, max: life }); }
-function toast(text, life = 200) { if (toasts.some(t => t.text === text)) return; life = Math.round(life * 1.4); toasts.push({ text, life, max: life }); }
+function toast(text, life = 200) { if (toasts.some(t => t.text === text)) return; life = Math.round(life * 1.8); toasts.push({ text, life, max: life }); }
 // ---- dialogue manager: never more than 2 lines of dialogue on screen at once; each stays up longer ----
 function speakerList() {
   const a = [];
@@ -1536,7 +1536,7 @@ function tickSays() {
   // narration toasts: one at a time, in order
   if (toasts.length) { toasts[0].life--; if (toasts[0].life <= 0) toasts.shift(); }
   const list = speakerList();
-  for (const it of list) { const s = it.e.say; if (!s.init) { s.init = true; s.wait = 0; if (s.t < 2000) s.t = Math.max(190, Math.round(s.t * 1.7)); } }
+  for (const it of list) { const s = it.e.say; if (!s.init) { s.init = true; s.wait = 0; if (s.t < 2000) s.t = Math.max(260, Math.round(s.t * 2.3)); } }
   let slots = 2 - (toasts.length ? 1 : 0) - list.filter(it => it.e.say.shown).length;
   const waiting = list.filter(it => !it.e.say.shown).sort((a, b) => b.pr - a.pr);
   // an important line (boss / cutscene) bumps the least important one already showing
@@ -1546,7 +1546,7 @@ function tickSays() {
   }
   for (const it of waiting) {
     if (slots > 0) { it.e.say.shown = true; slots--; }
-    else if (++it.e.say.wait > 240 && it.pr < 4) it.e.say = null;
+    else if (++it.e.say.wait > 300 && it.pr < 4) it.e.say = null;
   }
   for (const it of list) { const s = it.e.say; if (s && s.shown && --s.t <= 0) it.e.say = null; }
 }
@@ -1662,10 +1662,12 @@ function update() {
 }
 // ---- cutscenes: player can't move, camera zooms on the subject, black bars on screen ----
 let camEase = 0;
+const CINE_PACE = 0.65; // lower = slower cutscenes (more time to read)
 function updateCine() {
-  const C = cine; C.t++;
-  if (C.update) C.update(C.t);
-  if (!cine) return;
+  const C = cine;
+  C.sub = (C.sub || 0) + CINE_PACE;
+  while (C.sub >= 1 && cine === C) { C.sub--; C.t++; if (C.update) C.update(C.t); }
+  if (cine !== C) return;
   if (boss) { boss.t++; if (boss.hurt > 0) boss.hurt--; if (boss.type === 'memphis') memphisMove(boss); }
   const p = player; p.vx = 0; p.walking = !!C.playerWalk; if (C.playerWalk) { p.x += C.playerWalk; p.facing = Math.sign(C.playerWalk); }
   p.vy = Math.min(12, p.vy + GRAV); moveEnt(p); if (p.atk > 0) p.atk--;
