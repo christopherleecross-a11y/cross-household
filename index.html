@@ -1177,7 +1177,7 @@ function grizzlyOpening() {
   b.phase = 'sit'; b.x = 8 * T; b.facing = -1;
   const greet = ch === 'josh' ? 'Some FAT BUM ate all my cookies!' : ch === 'chris' ? 'PIG!' : ch === 'spencer' ? 'Who let the teacher in? DOOFY!' : ch === 'grizzly' ? 'Wait... is that ME? DOOFY!' : 'Oh. It\'s you. DOOFY!';
   let vanna = null;
-  const J = hasJ ? 330 : 0;
+  const J = hasJ ? 360 : 0;
   const steps = [];
   cine = { t: 0, dur: 560 + J, zoom: 1.55, camSpeed: 0.06, fx: () => cine.focus ? cine.focus() : b.x + 11, fy: () => GROUND * T - 60,
     update(t) {
@@ -1188,9 +1188,9 @@ function grizzlyOpening() {
       if (t === 190) { C.focus = () => (b.x + player.x) / 2; b.facing = 1; b.say = { text: greet, t: 100 }; b.yelling = 30; }
       if (hasJ) {
         if (t === 290) { C.focus = () => 3 * T; hasJ.say = { text: '*BARK BARK BARK BARK*', t: 120 }; hasJ.barkAt = true; }
-        if (t === 330) { vanna = { kind: 'vanna', x: 3 * T, y: GROUND * T - 44, w: 22, vx: 0, t: 0, say: { text: 'AAAAAHHHHH!!!', t: 140 }, update(n) { n.t++; n.x += n.vx; const d = n.x - hasJ.x; n.y = GROUND * T - 44 - (Math.abs(d) < 60 && n.vx ? Math.cos(d / 60 * Math.PI / 2) * 46 : 0); } }; npcs.push(vanna); burst(3 * T, GROUND * T - 80, '#fff8a0', 24, 4); flash = 6; }
-        if (t === 360 && vanna) { vanna.vx = 5.6; C.focus = () => vanna ? Math.min(vanna.x, 28 * T) : 7 * T; hasJ.chaseX = true; }
-        if (t === 470) { C.focus = () => b.x + 11; b.say = { text: '...Well. She had it comin\'.', t: 140 }; npcs = npcs.filter(n => n !== vanna); vanna = null; pets = pets.filter(x => x.kind !== 'jorgen'); L.jorgenGone = true; }
+        if (t === 360) { vanna = { kind: 'vanna', x: 3 * T, y: GROUND * T - 44, w: 22, vx: 0, t: 0, say: { text: 'AAAAAHHHHH!!!', t: 140 }, update(n) { n.t++; n.x += n.vx; const d = n.x - hasJ.x; n.y = GROUND * T - 44 - (Math.abs(d) < 60 && n.vx ? Math.cos(d / 60 * Math.PI / 2) * 46 : 0); } }; npcs.push(vanna); burst(3 * T, GROUND * T - 80, '#fff8a0', 24, 4); flash = 6; }
+        if (t === 390 && vanna) { vanna.vx = 5.6; C.focus = () => vanna ? Math.min(vanna.x, 28 * T) : 7 * T; hasJ.chaseX = true; }
+        if (t === 500) { C.focus = () => b.x + 11; b.say = { text: '...Well. She had it comin\'.', t: 140 }; npcs = npcs.filter(n => n !== vanna); vanna = null; pets = pets.filter(x => x.kind !== 'jorgen'); L.jorgenGone = true; }
       }
       if (t === 270 + J) { C.focus = () => b.x + 11; b.facing = 1; b.say = { text: 'You want some pork chops?', t: 110 }; }
       if (t === 330 + J) { C.plate = 1; }
@@ -1226,8 +1226,9 @@ function startHulk(short) {
   if (p.x < b.x + 120) p.x = Math.min((L.w - 4) * T, b.x + 260);
   b.phase = 'transform'; b.vx = 0; b.grow = 0; b.w = 22; b.h = 44; b.y = GROUND * T - 44 - 0.01; b.facing = 1; p.facing = -1;
   if (!short) setCheckpoint('boss');
-  cine = { t: 0, dur: 330, zoom: 1.8, fx: () => b.x + b.w / 2, fy: () => b.y + b.h * 0.4, camSpeed: 0.1,
+  cine = { t: 0, dur: 430, zoom: 1.8, fx: () => b.x + b.w / 2, fy: () => b.y + b.h * 0.4, camSpeed: 0.1,
     update(t) {
+      if (t > 5) t -= 100; // extra time to read "Cornered ya..." before he starts chugging
       if (t === 5) b.say = { text: 'Cornered ya. Now you\'re gonna watch me drink this.', t: 90 };
       if (t === 60) { b.carton = true; b.say = { text: '*chugs spoiled milk*', t: 80 }; }
       if (t > 60 && t < 140 && t % 12 === 0) { snd(150, .1, 'sine', .05, -40); particles.push({ x: b.x + 14, y: b.y + 12, vx: rand(-0.5, 0.5), vy: 1, life: 30, color: '#b8d890', size: 3 }); }
@@ -1317,16 +1318,16 @@ function updateGrizzly(b, p, dx, mul) {
 function grizzlyGivesUp() {
   const b = boss; b.phase = 'done'; bossActive = false; projectiles = projectiles.filter(q => q.owner === 'p'); waves = []; puddles = [];
   const jor = L.jorgenGone;
-  cine = { t: 0, dur: jor ? 470 : 300, zoom: 1.7, fx: () => cine.focus ? cine.focus() : b.x + b.w / 2, fy: () => GROUND * T - 50,
+  cine = { t: 0, dur: jor ? 510 : 340, zoom: 1.7, fx: () => cine.focus ? cine.focus() : b.x + b.w / 2, fy: () => GROUND * T - 50,
     update(t) {
       if (t < 120) { const g = clamp(1 - t / 110, 0, 1); b.grow = g; const nw = 22 + 34 * g, nh = 44 + 50 * g; b.x -= (nw - b.w) / 2; b.w = nw; b.h = nh; b.y = GROUND * T - b.h - 0.01; if (t % 15 === 0) smoke(b.x + b.w / 2, b.y + b.h / 2, 2, 60); }
       if (t === 20) b.say = { text: '*shrinking back to normal size*', t: 90 };
       if (t === 130) b.say = { text: '*huff* ...*puff*... I\'m too old for this.', t: 110 };
-      if (t === 220) b.say = { text: 'Alright, alright. You win. I\'m comin\' with ya. DOOFY.', t: 120 };
+      if (t === 250) b.say = { text: 'Alright, alright. You win. I\'m comin\' with ya. DOOFY.', t: 120 };
       if (jor) {
-        if (t === 330) { const j = makePet('jorgen'); j.x = camX + VW + 20; j.y = GROUND * T - 24; j.vx = 0; pets.push(j); cine.focus = () => j.x; j.say = { text: '(Jorgen is back. He\'s carrying something.)', t: 120 }; j.walkIn = true; }
-        if (t > 330 && t < 400) { const j = pets.find(q => q.kind === 'jorgen'); if (j) { j.x -= 4; j.facing = -1; } }
-        if (t === 400) { save.vannaBones = (save.vannaBones || 0) + 1; persist(); toast('Jorgen brought back Vanna White\'s bones! Give them to him on the character screen to make him stronger.', 300); SFX.win(); }
+        if (t === 360) { const j = makePet('jorgen'); j.x = camX + VW + 20; j.y = GROUND * T - 24; j.vx = 0; pets.push(j); cine.focus = () => j.x; j.say = { text: '(Jorgen is back. He\'s carrying something.)', t: 120 }; j.walkIn = true; }
+        if (t > 360 && t < 430) { const j = pets.find(q => q.kind === 'jorgen'); if (j) { j.x -= 4; j.facing = -1; } }
+        if (t === 430) { save.vannaBones = (save.vannaBones || 0) + 1; persist(); toast('Jorgen brought back Vanna White\'s bones! Give them to him on the character screen to make him stronger.', 300); SFX.win(); }
       }
     }, end: () => defeatBoss() };
 }
@@ -1379,12 +1380,12 @@ function updateBigCow(b, p, dx, mul) {
 }
 function bigCowDefeated() {
   const b = boss; b.phase = 'done'; bossActive = false; projectiles = projectiles.filter(q => q.owner === 'p'); b.minions = [];
-  cine = { t: 0, dur: 230, zoom: 1.7, fx: () => b.x + b.w / 2, fy: () => GROUND * T - 60,
+  cine = { t: 0, dur: 300, zoom: 1.7, fx: () => b.x + b.w / 2, fy: () => GROUND * T - 60,
     update(t) {
       if (t < 60 && t % 6 === 0) { smoke(b.x + b.w / 2, b.y + b.h / 2, 4, 80); shake = 8; }
       if (t === 60) { b.burger = true; burst(b.x + b.w / 2, b.y + b.h - 20, '#ffd27a', 30, 5); flash = 10; SFX.win(); }
       if (t === 90) b.say = { text: '*the cow turned into a burger*', t: 100 };
-      if (t === 170) b.say = { text: '*the burger looks at you lovingly*', t: 80 };
+      if (t === 200) b.say = { text: '*the burger looks at you lovingly*', t: 110 };
     }, end: () => {
       b.dead = true; L.exit.locked = false; save.pets.burger = true; persist();
       const bp = makePet('burger'); bp.x = b.x + b.w / 2; bp.y = GROUND * T - 24; pets.push(bp);
