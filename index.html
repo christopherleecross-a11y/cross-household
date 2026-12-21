@@ -1299,14 +1299,44 @@ function drawBG() {
   if (SCHOOL.includes(th)) {
     const wall = { hall: '#d9d2c3', band: '#c9c0e0', cafe: '#e0d8b8', office: '#cbb59a' }[th];
     c.fillStyle = wall; c.fillRect(0, 0, VW, VH);
-    c.fillStyle = '#7a1f2b'; c.fillRect(0, 300, VW, 14); c.fillStyle = '#e8b931'; c.fillRect(0, 314, VW, 5);
+    if (th === 'cafe') { drawCafetoriumBG(); return; }
+    if (th === 'hall') { c.fillStyle = '#7a1f2b'; c.fillRect(0, 208, VW, 10); c.fillStyle = '#e8b931'; c.fillRect(0, 218, VW, 4); }
+    else { c.fillStyle = '#7a1f2b'; c.fillRect(0, 300, VW, 14); c.fillStyle = '#e8b931'; c.fillRect(0, 314, VW, 5); }
     c.fillStyle = 'rgba(0,0,0,.06)'; c.fillRect(0, 0, VW, 40);
+    if (th === 'hall') {
+      // continuous maroon built-in lockers (top + bottom tiers); only break is a wooden classroom door
+      const P = 352, off = -(camX * 0.6) % P;
+      for (let x = off - P; x < VW + P; x += P) {
+        c.fillStyle = '#5a1620'; c.fillRect(x, 228, 288, 220);           // locker bank backing/trim
+        c.fillStyle = '#3e0f16'; c.fillRect(x, 228, 288, 4);
+        for (let i = 0; i < 9; i++) for (let t = 0; t < 2; t++) {
+          const lx = x + i * 32 + 1, ly = t ? 340 : 233, lh = t ? 106 : 104;
+          c.fillStyle = '#7d1d2c'; c.fillRect(lx, ly, 30, lh);
+          c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(lx, ly, 30, 3);
+          c.fillStyle = 'rgba(0,0,0,.3)'; for (let v = 0; v < 4; v++) c.fillRect(lx + 7, ly + 8 + v * 5, 16, 2);
+          c.fillStyle = '#d6d6d6'; c.fillRect(lx + 23, ly + lh / 2 - 6, 3, 12);
+          c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(lx + 30, ly, 2, lh);
+        }
+        // wooden classroom door in the gap
+        const dx = x + 288;
+        c.fillStyle = '#9a9488'; c.fillRect(dx + 4, 236, 56, 212);        // metal frame
+        const dg = c.createLinearGradient(dx + 9, 0, dx + 55, 0); dg.addColorStop(0, '#a5733f'); dg.addColorStop(1, '#8a5a2c');
+        c.fillStyle = dg; c.fillRect(dx + 9, 241, 46, 207);
+        c.strokeStyle = 'rgba(60,30,10,.25)'; c.lineWidth = 1;
+        for (let g = 0; g < 5; g++) { c.beginPath(); c.moveTo(dx + 14 + g * 9, 245); c.lineTo(dx + 14 + g * 9, 446); c.stroke(); }
+        c.fillStyle = '#cfe3ec'; c.fillRect(dx + 20, 262, 12, 46); c.strokeStyle = '#555'; c.strokeRect(dx + 20, 262, 12, 46);
+        c.fillStyle = '#c9c9c9'; c.fillRect(dx + 46, 340, 6, 4); c.fillRect(dx + 48, 336, 3, 10);
+        c.fillStyle = '#fff'; c.fillRect(dx + 18, 188, 28, 14); c.fillStyle = '#7a1f2b'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center';
+        c.fillText(String(100 + ((Math.round((x - off) / P) % 20) + 20) % 20 + 1), dx + 32, 198);
+        // poster on the drywall above the lockers
+        c.fillStyle = '#fff'; c.fillRect(x + 110, 100, 62, 60); c.strokeStyle = '#7a1f2b'; c.lineWidth = 3; c.strokeRect(x + 110, 100, 62, 60);
+        drawWampusFace(c, x + 141, 120, 10, '#8d8f94'); c.fillStyle = '#7a1f2b'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText('GO WAMPUS', x + 141, 143); c.fillText('CATS!', x + 141, 154);
+      }
+      return;
+    }
     const off = -(camX * 0.6) % 240;
     for (let x = off - 240; x < VW + 240; x += 240) {
-      if (th === 'hall') {
-        for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#8a2534' : '#c9a227'; c.fillRect(x + i * 38, 330, 34, 118); c.fillStyle = 'rgba(0,0,0,.25)'; for (let v = 0; v < 3; v++) c.fillRect(x + i * 38 + 6, 340 + v * 6, 22, 2); c.fillRect(x + i * 38 + 26, 390, 4, 10); }
-        c.fillStyle = '#fff'; c.fillRect(x + 165, 118, 70, 66); c.strokeStyle = '#7a1f2b'; c.lineWidth = 3; c.strokeRect(x + 165, 118, 70, 66);
-        drawWampusFace(c, x + 200, 140, 11, '#8d8f94'); c.fillStyle = '#7a1f2b'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('GO WAMPUS', x + 200, 165); c.fillText('CATS!', x + 200, 177);
+      if (false) {
       } else if (th === 'band') {
         c.strokeStyle = '#222'; c.lineWidth = 2; for (let l = 0; l < 5; l++) { c.beginPath(); c.moveTo(x, 120 + l * 10); c.lineTo(x + 220, 120 + l * 10); c.stroke(); }
         c.fillStyle = '#222'; for (let n = 0; n < 4; n++) { c.beginPath(); c.ellipse(x + 30 + n * 50, 150 - n * 7, 6, 4.5, -0.4, 0, 7); c.fill(); c.fillRect(x + 35 + n * 50, 120 - n * 7, 2, 30); }
@@ -1364,6 +1394,70 @@ function drawOutdoorIntro() {
   // doorway shadow where the hallway begins
   if (edge < VW) { const sg = c.createLinearGradient(edge - 30, 0, edge + 10, 0); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,.35)'); c.fillStyle = sg; c.fillRect(edge - 30, 0, 40, GROUND * T); }
 }
+function drawCafetoriumBG() {
+  const c = ctx;
+  // tan cinder-block wall
+  c.fillStyle = '#d8ccb0'; c.fillRect(0, 0, VW, VH);
+  const bo = -(camX * 0.6);
+  c.fillStyle = 'rgba(120,100,70,.28)';
+  for (let y = 0, row = 0; y < 448; y += 22, row++) {
+    c.fillRect(0, y, VW, 2);
+    const shift = ((bo + (row % 2) * 24) % 48 + 48) % 48;
+    for (let x = shift - 48; x < VW; x += 48) c.fillRect(x, y, 2, 22);
+  }
+  const P = 520, off = ((bo % P) + P) % P;
+  for (let x = off - P; x < VW + P; x += P) {
+    // wall TV
+    c.fillStyle = '#111'; rr(c, x + 40, 70, 150, 86, 4); c.fill();
+    const tg = c.createLinearGradient(x + 46, 76, x + 184, 150); tg.addColorStop(0, '#3a6fd8'); tg.addColorStop(0.5, '#d84a8a'); tg.addColorStop(1, '#f0c040');
+    c.fillStyle = tg; c.fillRect(x + 46, 76, 138, 74);
+    c.fillStyle = 'rgba(255,255,255,.25)'; for (let i = 0; i < 5; i++) c.fillRect(x + 52 + i * 26, 84 + (i % 2) * 18, 18, 14);
+    // CAFETORIUM banner
+    c.fillStyle = '#7a1f2b'; c.fillRect(x + 40, 168, 150, 24); c.fillStyle = '#e8b931'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CAFETORIUM', x + 115, 181);
+    // round table with maroon chairs
+    const tx = x + 115;
+    const chair = (cx, back) => { c.fillStyle = '#6e1a24'; rr(c, cx - 10, 392, 20, 30, 4); c.fill(); c.fillStyle = '#4a1018'; c.fillRect(cx - 8, 420, 3, 28); c.fillRect(cx + 5, 420, 3, 28); if (back) { c.fillStyle = '#7d2230'; rr(c, cx - 11, 372, 22, 24, 5); c.fill(); } };
+    chair(tx - 62, true); chair(tx + 62, true);
+    c.fillStyle = '#5a4030'; c.fillRect(tx - 4, 404, 8, 44); c.fillRect(tx - 22, 444, 44, 4);
+    c.fillStyle = '#9a6a3e'; c.beginPath(); c.ellipse(tx, 400, 64, 10, 0, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(70,40,20,.35)'; c.lineWidth = 1; for (let i = 1; i < 4; i++) { c.beginPath(); c.ellipse(tx, 400, 64 - i * 14, 10 - i * 2.2, 0, 0, 7); c.stroke(); }
+    c.fillStyle = '#7a5030'; c.fillRect(tx - 64, 400, 128, 4);
+    chair(tx - 30, false); chair(tx + 30, false);
+    // stage with red curtain and flag (every other wall section; the rest get another table)
+    const sx = x + 260;
+    if (Math.round((x - bo) / P) % 2 !== 0) {
+      const t2 = sx + 115;
+      chair(t2 - 62, true); chair(t2 + 62, true);
+      c.fillStyle = '#5a4030'; c.fillRect(t2 - 4, 404, 8, 44); c.fillRect(t2 - 22, 444, 44, 4);
+      c.fillStyle = '#9a6a3e'; c.beginPath(); c.ellipse(t2, 400, 64, 10, 0, 0, 7); c.fill();
+      c.fillStyle = '#7a5030'; c.fillRect(t2 - 64, 400, 128, 4);
+      chair(t2 - 30, false); chair(t2 + 30, false);
+      continue;
+    }
+    c.fillStyle = '#5a1418'; c.fillRect(sx, 150, 230, 240);
+    for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#8e1c24' : '#a8232c'; c.fillRect(sx + i * 19.2, 150, 19.2, 240); }
+    c.fillStyle = '#6e161c'; c.fillRect(sx - 6, 140, 242, 16);
+    c.fillStyle = '#a77a4c'; c.fillRect(sx - 6, 388, 242, 60);
+    c.fillStyle = 'rgba(0,0,0,.2)'; for (let i = 0; i < 6; i++) c.fillRect(sx - 6 + i * 40, 388, 2, 60);
+    c.fillStyle = '#8a5f38'; c.fillRect(sx - 6, 388, 242, 5);
+    c.fillStyle = '#c9ccd2'; c.fillRect(sx + 246, 190, 3, 258); c.fillStyle = '#e8b931'; c.beginPath(); c.arc(sx + 247.5, 189, 4, 0, 7); c.fill();
+    for (let i = 0; i < 7; i++) { c.fillStyle = i % 2 ? '#fff' : '#b22234'; c.fillRect(sx + 214, 200 + i * 4, 32, 4); }
+    c.fillStyle = '#3c3b6e'; c.fillRect(sx + 214, 200, 14, 16);
+  }
+}
+// speckled gray stone-look floor tile
+function stoneTile(c, px, py, x, r, top) {
+  c.fillStyle = '#8c8f94'; c.fillRect(px, py, T, T);
+  let h = (x * 73856093) ^ (r * 19349663);
+  for (let i = 0; i < 14; i++) {
+    h = (h * 1103515245 + 12345) & 0x7fffffff;
+    const sx = h % T; h = (h * 1103515245 + 12345) & 0x7fffffff; const sy = h % T;
+    c.fillStyle = (h >> 8) % 3 === 0 ? 'rgba(255,255,255,.22)' : (h >> 8) % 3 === 1 ? 'rgba(40,40,45,.3)' : 'rgba(170,165,155,.35)';
+    c.fillRect(px + sx, py + sy, 2 + (h >> 12) % 3, 2);
+  }
+  c.fillStyle = 'rgba(60,60,65,.45)'; c.fillRect(px, py, T, 1); c.fillRect(px, py, 1, T);
+  if (top) { c.fillStyle = '#a3a6ab'; c.fillRect(px, py, T, 4); }
+}
 function drawTiles() {
   const c = ctx, th = L.theme, school = SCHOOL.includes(th);
   const c1 = Math.max(0, Math.floor(camX / T) - 1), c2 = Math.min(L.w - 1, Math.floor((camX + VW) / T) + 1);
@@ -1373,6 +1467,8 @@ function drawTiles() {
     if (t === '#') {
       const top = !solid(tileAt(x, r - 1)) && tileAt(x, r - 1) !== '^';
       if (L.id === 'a1' && px < A1_OUTDOOR_END) { c.fillStyle = '#8a5a2f'; c.fillRect(px, py, T, T); if (top) { c.fillStyle = '#5aa040'; c.fillRect(px, py, T, 9); c.fillStyle = '#cfc8ba'; if (x >= 8 && x <= 18) c.fillRect(px, py, T, 6); } }
+      else if (th === 'hall' || th === 'band') stoneTile(c, px, py, x, r, top);
+      else if (th === 'cafe') { c.fillStyle = '#b8ad98'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(px, py, T, T / 2); c.fillStyle = 'rgba(90,80,60,.25)'; c.fillRect(px, py, T, 1); c.fillRect(px, py, 1, T); if (top) { c.fillStyle = '#cfc5b0'; c.fillRect(px, py, T, 4); } }
       else if (school) { c.fillStyle = th === 'office' ? '#5a3f2a' : '#8b8f99'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(px, py, 1, T); c.fillRect(px, py, T, 1); if (top) { c.fillStyle = th === 'office' ? '#7a1f2b' : '#e8b931'; c.fillRect(px, py, T, 5); } if (((x + r) % 2) === 0) { c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(px, py, T, T); } }
       else if (th === 'drawer') { c.fillStyle = '#8a5a30'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(px, py + 15, T, 2); if (top) { c.fillStyle = '#b07a44'; c.fillRect(px, py, T, 6); } }
       else { c.fillStyle = th === 'road2' ? '#a5602f' : '#8a5a2f'; c.fillRect(px, py, T, T); c.fillStyle = 'rgba(0,0,0,.1)'; c.fillRect(px + (x * 7) % 20, py + 12, 5, 4); if (top) { c.fillStyle = th === 'house' ? '#4a8a3a' : '#5aa040'; c.fillRect(px, py, T, 9); c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(px, py + 8, T, 2); } }
