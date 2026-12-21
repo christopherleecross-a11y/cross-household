@@ -87,13 +87,13 @@
     <details><summary>How to play</summary>
       <div class="help">
         <b>Goal:</b> get through each mission and make it to the Cross household. Grab coins as you go. If you die, the level restarts, you lose the coins you picked up in that level, and you drop 10% of your wallet.<br>
-        <b>Keyboard:</b> <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move · <kbd>Space</kbd>/<kbd>W</kbd>/<kbd>↑</kbd> jump · <kbd>J</kbd>/<kbd>X</kbd> attack · <kbd>Tab</kbd>/<kbd>L</kbd> switch weapon · <kbd>Q</kbd> pick item · <kbd>K</kbd>/<kbd>C</kbd> use item · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> mute<br>
+        <b>Keyboard:</b> <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move · <kbd>Space</kbd>/<kbd>W</kbd>/<kbd>↑</kbd> jump · <kbd>J</kbd>/<kbd>X</kbd> attack · <kbd>Tab</kbd>/<kbd>L</kbd> switch weapon · <kbd>Q</kbd> pick item · <kbd>K</kbd>/<kbd>C</kbd> use item · <kbd>Esc</kbd>/<kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>F</kbd> full screen<br>
         <b>Xbox controller:</b> stick/D-pad move · <b>A</b> jump · <b>X</b> attack · <b>Y</b> switch weapon · <b>B</b> use item · <b>LB/RB</b> pick item · <b>Menu</b> pause. On puzzle gates, A/B/X/Y pick answers 1–4.<br>
         <b>Puzzle gates</b> (locked doors with a <b>?</b>) ask a math question. A wrong answer costs a heart. Chris just walks through them.<br>
         <b>Teagan's Shop</b> opens from the map and after each level.
       </div>
     </details>
-    <div class="row"><button class="small" id="muteBtn">🔊 Sound on</button><button class="small" id="resetBtn">Reset save</button></div>
+    <div class="row"><button class="small" id="muteBtn">🔊 Sound on</button><button class="small fsBtn" id="fsBtn">⛶ Full screen</button><button class="small" id="resetBtn">Reset save</button></div>
   </div>
 </div>
 
@@ -130,7 +130,7 @@
 <div class="screen" id="dead"><div class="panel center" style="max-width:520px"><h2>You died.</h2><div id="deadBody"></div><div class="row" style="margin-top:12px"><button class="gold" id="retryBtn">↻ Retry level</button><button id="deadMap">Map</button></div></div></div>
 
 <!-- PAUSE -->
-<div class="screen" id="pause"><div class="panel center" style="max-width:520px"><h2>Paused</h2><div class="row"><button class="gold" id="resumeBtn">Resume</button><button id="restartBtn">Restart level</button><button id="quitBtn">Quit to map</button></div><div class="help" style="margin-top:12px;text-align:left">Move: arrows/WASD · Jump: Space · Attack: J/X · Weapon: Tab/L · Item: Q pick, K/C use · Mute: M<br>Controller: A jump · X attack · Y weapon · B item · LB/RB pick item</div></div></div>
+<div class="screen" id="pause"><div class="panel center" style="max-width:520px"><h2>Paused</h2><div class="row"><button class="gold" id="resumeBtn">Resume</button><button id="restartBtn">Restart level</button><button id="quitBtn">Quit to map</button><button class="fsBtn" id="fsBtn2">⛶ Full screen</button></div><div class="help" style="margin-top:12px;text-align:left">Move: arrows/WASD · Jump: Space · Attack: J/X · Weapon: Tab/L · Item: Q pick, K/C use · Mute: M · Full screen: F<br>Controller: A jump · X attack · Y weapon · B item · LB/RB pick item</div></div></div>
 
 <!-- PUZZLE -->
 <div class="screen" id="puzzle"><div class="panel" style="max-width:560px"><h2>🔒 Puzzle Gate</h2><p class="sub">Answer to unlock. Wrong answers hurt.</p><div class="puz" id="puzQ">?</div><div class="choices" id="puzChoices"></div><div class="row" style="margin-top:10px"><button class="small" id="puzBack">Back away</button></div></div></div>
@@ -231,6 +231,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && (state === 'play' || state === 'puzzle')) e.preventDefault();
   keys[e.code] = true;
   if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyF' && !e.repeat) toggleFullscreen();
   if (state === 'puzzle' && /^Digit[1-4]$/.test(e.code)) answerPuzzle(+e.code.slice(5) - 1);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -1901,6 +1902,26 @@ $('winMenu').onclick = () => { menuSel = save.curChar; renderMenu(); };
 $('resetBtn').onclick = () => { if (confirm('Erase all progress, coins, and unlocks?')) { save = DEFAULT_SAVE(); persist(); menuSel = null; renderMenu(); } };
 function toggleMute() { save.muted = !save.muted; persist(); $('muteBtn').textContent = save.muted ? '🔇 Sound off' : '🔊 Sound on'; }
 $('muteBtn').onclick = toggleMute;
+// ---- full screen ----
+function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function toggleFullscreen() {
+  try {
+    if (isFullscreen()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+    else {
+      const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) { const r = req.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); }
+    }
+  } catch (err) {}
+}
+function updateFsButtons() {
+  const t = isFullscreen() ? '⛶ Exit full screen' : '⛶ Full screen';
+  document.querySelectorAll('.fsBtn').forEach(b => b.textContent = t);
+  fitWrap();
+}
+document.querySelectorAll('.fsBtn').forEach(b => b.onclick = () => { toggleFullscreen(); b.blur(); });
+if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) document.querySelectorAll('.fsBtn').forEach(b => b.style.display = 'none');
+document.addEventListener('fullscreenchange', updateFsButtons);
+document.addEventListener('webkitfullscreenchange', updateFsButtons);
 $('muteBtn').textContent = save.muted ? '🔇 Sound off' : '🔊 Sound on';
 
 // ====================== MAIN LOOP ======================
